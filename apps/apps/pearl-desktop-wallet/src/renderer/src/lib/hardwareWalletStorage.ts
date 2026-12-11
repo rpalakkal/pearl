@@ -2,6 +2,7 @@ import {
   DEFAULT_HARDWARE_WALLET_ADDRESS_INDEX,
   MAX_HARDWARE_WALLET_ADDRESS_INDEX,
   getHardwareWalletAddressIndexFromPath,
+  getHardwareWalletPathIndexes,
   normalizeHardwareWalletAddressIndex,
   normalizePearlNetwork,
   validateHardwareWalletAccount,
@@ -31,11 +32,17 @@ export const HARDWARE_ACCOUNT_LABEL_MAX_LENGTH = 64;
 const hardwareAccountStoragePrefix = 'pearl.hardwareWalletAccount.v2';
 
 export function getNextHardwareWalletAddressIndex(
-  accounts: HardwareWalletAddress[]
+  accounts: HardwareWalletAddress[],
+  accountIndex = 0
 ): number | null {
-  const usedIndexes = new Set(accounts.map(account => account.addressIndex));
-  const highestUsedIndex = accounts.reduce(
-    (highest, account) => Math.max(highest, account.addressIndex),
+  const addressesInAccount = accounts.filter(
+    account =>
+      getHardwareWalletPathIndexes(account.path, account.network, account.vendor).accountIndex ===
+      accountIndex
+  );
+  const usedIndexes = new Set(addressesInAccount.map(account => account.addressIndex));
+  const highestUsedIndex = addressesInAccount.reduce(
+    (highest, address) => Math.max(highest, address.addressIndex),
     DEFAULT_HARDWARE_WALLET_ADDRESS_INDEX - 1
   );
 

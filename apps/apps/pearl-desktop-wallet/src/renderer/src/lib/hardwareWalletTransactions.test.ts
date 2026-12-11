@@ -101,7 +101,7 @@ test('tracks selected outpoints in previews so refreshed input changes require r
 
 test('builds the Taproot-only Trezor Connect signing payload for Pearl sends', async () => {
   const request = {
-    account: trezorAccount,
+    account: {...trezorAccount, path: "m/86'/0'/1'/0/0"},
     destinationAddress: mainnetAddress,
     amountSats: 50_000n,
     feeRatePrlPerKb: 0.00001,
@@ -117,7 +117,7 @@ test('builds the Taproot-only Trezor Connect signing payload for Pearl sends', a
     locktime: 0,
     inputs: [
       {
-        address_n: [0x80000056, 0x80000000, 0x80000000, 0, 0],
+        address_n: [0x80000056, 0x80000000, 0x80000001, 0, 0],
         prev_hash: '99'.repeat(32),
         prev_index: 2,
         amount: '100000',
@@ -132,7 +132,7 @@ test('builds the Taproot-only Trezor Connect signing payload for Pearl sends', a
         script_type: 'PAYTOADDRESS',
       },
       {
-        address_n: [0x80000056, 0x80000000, 0x80000000, 0, 0],
+        address_n: [0x80000056, 0x80000000, 0x80000001, 0, 0],
         amount: '49846',
         script_type: 'PAYTOTAPROOT',
       },
@@ -148,7 +148,7 @@ test('builds the Taproot-only Trezor Connect signing payload for Pearl sends', a
 test('builds Ledger PSBT signing options with known Pearl Taproot derivation data', async () => {
   const indexedAccount: HardwareWalletAddress = {
     ...account,
-    path: "m/86'/0'/0'/0/2",
+    path: "m/86'/0'/1'/0/2",
     addressIndex: 2,
   };
   const request = {
@@ -163,12 +163,12 @@ test('builds Ledger PSBT signing options with known Pearl Taproot derivation dat
   const derivations = [...options.knownAddressDerivations.entries()];
 
   assert.equal(options.finalizePsbt, true);
-  assert.equal(options.accountPath, "m/86'/0'/0'");
+  assert.equal(options.accountPath, "m/86'/0'/1'");
   assert.equal(options.addressFormat, 'bech32m');
   assert.equal(derivations.length, 1);
   assert.equal(derivations[0][0], hex(plan.sourceOutputKey));
   assert.equal(derivations[0][1].pubkey.toString('hex'), publicKey);
-  assert.deepEqual(derivations[0][1].path, [0x80000056, 0x80000000, 0x80000000, 0, 2]);
+  assert.deepEqual(derivations[0][1].path, [0x80000056, 0x80000000, 0x80000001, 0, 2]);
 
   await assert.rejects(() => buildLedgerSignPsbtOptions(trezorAccount, plan), /non-Ledger account/);
 });

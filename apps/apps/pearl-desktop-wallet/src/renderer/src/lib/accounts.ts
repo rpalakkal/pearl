@@ -7,7 +7,12 @@ import {
   type HardwareWalletAccountStorage,
   type StoredHardwareAccount,
 } from './hardwareWalletStorage.ts';
-import type {PearlNetwork} from './hardwareWallet.ts';
+import {
+  getHardwareWalletPathIndexes,
+  getHardwareWalletProviderName,
+  type HardwareWalletAddress,
+  type PearlNetwork,
+} from './hardwareWallet.ts';
 
 export type WalletAccount =
   | {kind: 'software'; id: string; name: string}
@@ -18,7 +23,7 @@ export function softwareAccountId(name: string): string {
 }
 
 // The address is derived from the device public key, so it uniquely
-// identifies a physical device + network + address index. Keying the id by
+// identifies a device key at a derivation path for the network. Keying the id by
 // address (not index) lets accounts from two same-vendor devices coexist.
 export function hardwareAccountId(account: {
   network: string;
@@ -115,10 +120,14 @@ export function accountDisplayName(account: WalletAccount): string {
   return defaultHardwareAccountName(account);
 }
 
-export function defaultHardwareAccountName(account: {
-  vendor: string;
-  addressIndex: number;
-}): string {
-  const vendorLabel = account.vendor === 'ledger' ? 'Ledger' : 'Trezor';
-  return `${vendorLabel} #${account.addressIndex}`;
+export function defaultHardwareAccountName(account: HardwareWalletAddress): string {
+  const vendorLabel = getHardwareWalletProviderName(account.vendor);
+  const {accountIndex, addressIndex} = getHardwareWalletPathIndexes(
+    account.path,
+    account.network,
+    account.vendor
+  );
+  return accountIndex === 0
+    ? `${vendorLabel} #${addressIndex}`
+    : `${vendorLabel} account ${accountIndex} · address ${addressIndex}`;
 }

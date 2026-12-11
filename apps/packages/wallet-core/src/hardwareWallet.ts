@@ -26,6 +26,7 @@ import type {
 
 export {
   DEFAULT_HARDWARE_WALLET_ADDRESS_INDEX,
+  MAX_HARDWARE_WALLET_ACCOUNT_INDEX,
   MAX_HARDWARE_WALLET_ADDRESS_INDEX,
   SATS_PER_PEARL,
   TAPROOT_DUST_SATS,
@@ -49,6 +50,7 @@ export {
 export {readLedgerTaprootWalletPublicKey} from './hardware-wallet/ledger.ts';
 export {
   getHardwareWalletAddressIndexFromPath,
+  getHardwareWalletPathIndexes,
   getPearlBip86Path,
   getPearlHardwareWalletAccountPath,
   getPearlHardwareWalletPath,
@@ -83,10 +85,11 @@ export type {
 export async function connectHardwareWallet(
   vendor: HardwareWalletVendor,
   network: PearlNetwork,
-  addressIndex = DEFAULT_HARDWARE_WALLET_ADDRESS_INDEX
+  addressIndex = DEFAULT_HARDWARE_WALLET_ADDRESS_INDEX,
+  accountIndex = 0
 ): Promise<HardwareWalletAddress> {
   const normalizedAddressIndex = normalizeHardwareWalletAddressIndex(addressIndex);
-  const path = getPearlHardwareWalletPath(network, vendor, normalizedAddressIndex);
+  const path = getPearlHardwareWalletPath(network, vendor, normalizedAddressIndex, accountIndex);
   const publicKey =
     vendor === 'ledger'
       ? await getLedgerPublicKey(path, network)

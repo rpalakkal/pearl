@@ -2,10 +2,14 @@ import {useEffect, useMemo, useState} from 'react';
 import {ArrowLeft, HardDrive, Loader2, Usb} from 'lucide-react';
 import {Link, useNavigate} from 'react-router-dom';
 import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {Label} from '@/components/ui/label';
 import {
   connectHardwareWallet,
   getHardwareWalletErrorMessage,
   getPearlHardwareWalletPath,
+  MAX_HARDWARE_WALLET_ACCOUNT_INDEX,
+  MAX_HARDWARE_WALLET_ADDRESS_INDEX,
   normalizePearlNetwork,
   preloadHardwareWalletSupport,
   type HardwareWalletVendor,
@@ -16,7 +20,11 @@ import {
   listStoredHardwareAccounts,
   saveStoredHardwareAccount,
 } from '../../lib/hardwareWalletStorage';
-import {hardwareAccountLogContext, logHardwareWalletEvent, getErrorLogMessage} from '../hardware-wallet/pageModel';
+import {
+  hardwareAccountLogContext,
+  logHardwareWalletEvent,
+  getErrorLogMessage,
+} from '../hardware-wallet/pageModel';
 import {useAccountsStore} from '../../store/accountsStore';
 import {hardwareAccountId} from '../../lib/accounts';
 import {useAppLockGuard} from '../../hooks/useAppLockGuard';
@@ -27,7 +35,7 @@ const vendors: Array<{vendor: HardwareWalletVendor; label: string; icon: typeof 
 ];
 
 /**
- * Onboarding flow for hardware accounts: pick vendor + address index, run the
+ * Onboarding flow for hardware accounts: pick the vendor and path, run the
  * device discovery ceremony once, remember the account, and activate it. The
  * device is only needed again at signing/verification time.
  */
@@ -38,7 +46,8 @@ export default function ConnectHardware() {
 
   const [network, setNetwork] = useState<PearlNetwork>('mainnet');
   const [vendor, setVendor] = useState<HardwareWalletVendor>('ledger');
-  const [addressIndex, setAddressIndex] = useState(0);
+  const [accountIndexInput, setAccountIndexInput] = useState('0');
+  const [addressIndexInput, setAddressIndexInput] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,25 +59,44 @@ export default function ConnectHardware() {
       .catch(() => setNetwork('mainnet'));
   }, []);
 
-  const rememberedIndexes = useMemo(
-    () => new Set(listStoredHardwareAccounts(network, vendor).map(a => a.addressIndex)),
-    [network, vendor, isConnecting]
+  const storedAccounts = useMemo(
+    () => listStoredHardwareAccounts(network, vendor),
+    [network, vendor]
   );
-
-  useEffect(() => {
-    const next = getNextHardwareWalletAddressIndex(listStoredHardwareAccounts(network, vendor));
-    setAddressIndex(next ?? 0);
-  }, [network, vendor]);
-
-  const derivationPath = getPearlHardwareWalletPath(network, vendor, addressIndex);
+  const accountIndex = accountIndexInput === '' ? NaN : Number(accountIndexInput);
+  const accountIndexValid =
+    Number.isInteger(accountIndex) &&
+    accountIndex >= 0 &&
+    accountIndex <= MAX_HARDWARE_WALLET_ACCOUNT_INDEX;
+  const suggestedAddressIndex = accountIndexValid
+    ? getNextHardwareWalletAddressIndex(storedAccounts, accountIndex) ?? 0
+    : 0;
+  const addressIndexValue = addressIndexInput ?? String(suggestedAddressIndex);
+  const addressIndex = addressIndexValue === '' ? NaN : Number(addressIndexValue);
+  const addressIndexValid =
+    Number.isInteger(addressIndex) &&
+    addressIndex >= 0 &&
+    addressIndex <= MAX_HARDWARE_WALLET_ADDRESS_INDEX;
+  const derivationPath =
+    accountIndexValid && addressIndexValid
+      ? getPearlHardwareWalletPath(network, vendor, addressIndex, accountIndex)
+      : null;
 
   async function connect() {
+    if (!derivationPath || isConnecting) return;
+
     setIsConnecting(true);
     setError(null);
-    logHardwareWalletEvent('connect:start', {vendor, network, addressIndex, path: derivationPath});
+    logHardwareWalletEvent('connect:start', {
+      vendor,
+      network,
+      accountIndex,
+      addressIndex,
+      path: derivationPath,
+    });
 
     try {
-      const account = await connectHardwareWallet(vendor, network, addressIndex);
+      const account = await connectHardwareWallet(vendor, network, addressIndex, accountIndex);
       saveStoredHardwareAccount(account);
       logHardwareWalletEvent('connect:success', hardwareAccountLogContext(account));
 
@@ -125,7 +153,11 @@ export default function ConnectHardware() {
                   <button
                     key={option.vendor}
                     type="button"
-                    onClick={() => setVendor(option.vendor)}
+                    onClick={() => {
+                      if (selected) return;
+                      setVendor(option.vendor);
+                      setAddressIndexInput(null);
+                    }}
                     disabled={isConnecting}
                     className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-3 text-sm font-medium transition-colors disabled:opacity-50 ${
                       selected
@@ -141,25 +173,70 @@ export default function ConnectHardware() {
             </div>
           </div>
 
-          <div className="space-y-2">
-            <div className="text-sm font-medium text-gray-700">Address Index</div>
-            <input
-              type="number"
-              min={0}
-              value={addressIndex}
-              onChange={e => setAddressIndex(Math.max(0, Number(e.target.value) || 0))}
-              disabled={isConnecting}
-              className="focus:border-brand-green focus:ring-brand-green/20 w-full rounded-lg border border-gray-300 bg-white px-4 py-3 font-mono text-sm text-gray-900 shadow-sm focus:outline-none focus:ring-2"
-            />
-            <div className="text-xs text-gray-500">
-              Derivation path <span className="font-mono">{derivationPath}</span>
-              {rememberedIndexes.has(addressIndex) && (
-                <span className="ml-1 text-amber-700">
-                  — this index is already added for a device; reconnecting the same device
-                  re-verifies it, a different device is added as a new account.
-                </span>
-              )}
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label htmlFor="hardware-account-index">Account index</Label>
+                <Input
+                  id="hardware-account-index"
+                  type="number"
+                  min={0}
+                  max={MAX_HARDWARE_WALLET_ACCOUNT_INDEX}
+                  step={1}
+                  value={accountIndexInput}
+                  onChange={e => {
+                    setAccountIndexInput(e.target.value);
+                    setAddressIndexInput(null);
+                  }}
+                  disabled={isConnecting}
+                  aria-invalid={!accountIndexValid}
+                  aria-describedby="hardware-account-index-help"
+                  className="font-mono"
+                />
+                <p
+                  id="hardware-account-index-help"
+                  className={accountIndexValid ? 'text-xs text-gray-500' : 'text-xs text-red-700'}
+                >
+                  {accountIndexValid
+                    ? 'Choose 1 for the second account.'
+                    : `Enter a whole number from 0 to ${MAX_HARDWARE_WALLET_ACCOUNT_INDEX}.`}
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="hardware-address-index">Address index</Label>
+                <Input
+                  id="hardware-address-index"
+                  type="number"
+                  min={0}
+                  max={MAX_HARDWARE_WALLET_ADDRESS_INDEX}
+                  step={1}
+                  value={addressIndexValue}
+                  onChange={e => setAddressIndexInput(e.target.value)}
+                  disabled={isConnecting}
+                  aria-invalid={!addressIndexValid}
+                  aria-describedby="hardware-address-index-help"
+                  className="font-mono"
+                />
+                <p
+                  id="hardware-address-index-help"
+                  className={addressIndexValid ? 'text-xs text-gray-500' : 'text-xs text-red-700'}
+                >
+                  {addressIndexValid
+                    ? 'Choose 0 for the first receive address.'
+                    : `Enter a whole number from 0 to ${MAX_HARDWARE_WALLET_ADDRESS_INDEX}.`}
+                </p>
+              </div>
             </div>
+            {derivationPath && (
+              <p className="text-xs text-gray-500">
+                Derivation path <span className="font-mono">{derivationPath}</span>
+              </p>
+            )}
+            {derivationPath && storedAccounts.some(account => account.path === derivationPath) && (
+              <p className="text-xs text-amber-700">
+                This path is already saved for a device. Connect it again to select that address.
+              </p>
+            )}
           </div>
 
           {error && (
@@ -168,7 +245,12 @@ export default function ConnectHardware() {
             </div>
           )}
 
-          <Button type="button" className="h-12 w-full" onClick={() => void connect()} disabled={isConnecting}>
+          <Button
+            type="button"
+            className="h-12 w-full"
+            onClick={() => void connect()}
+            disabled={isConnecting || !derivationPath}
+          >
             {isConnecting ? (
               <>
                 <Loader2 className="h-5 w-5 animate-spin" />

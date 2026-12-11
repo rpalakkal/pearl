@@ -1,7 +1,6 @@
 import {derivePearlTaprootAddress, getBitcoinDeviceDisplayAddress} from './address.ts';
 import {
   getHardwareWalletAddressIndexFromPath,
-  getPearlHardwareWalletPath,
   normalizeHardwareWalletAddressIndex,
 } from './paths.ts';
 import type {HardwareWalletAddress} from './types.ts';
@@ -25,11 +24,6 @@ export function validateHardwareWalletAccount(account: HardwareWalletAddress): v
   );
 
   if (pathAddressIndex !== addressIndex) {
-    throw new Error('Hardware wallet account uses an unsupported derivation path.');
-  }
-
-  const expectedPath = getPearlHardwareWalletPath(account.network, account.vendor, addressIndex);
-  if (account.path !== expectedPath) {
     throw new Error('Hardware wallet account uses an unsupported derivation path.');
   }
 

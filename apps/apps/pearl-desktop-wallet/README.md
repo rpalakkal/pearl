@@ -122,11 +122,12 @@ accounts are derived through the device Bitcoin app on BIP86 paths:
 
 | Network | Path                           |
 | ------- | ------------------------------ |
-| Mainnet | `m/86'/0'/0'/0/{addressIndex}` |
-| Testnet | `m/86'/1'/0'/0/{addressIndex}` |
+| Mainnet | `m/86'/0'/{accountIndex}'/0/{addressIndex}` |
+| Testnet | `m/86'/1'/{accountIndex}'/0/{addressIndex}` |
 
-The address index starts at `0`; selecting index `1`, `2`, and so on derives additional receive
-addresses from the same hardware wallet account.
+Both indexes start at `0`. In **Connect Hardware Wallet**, choose account index `1` and address
+index `0` to add the first receive address of the second account. Choose another address index
+within that account to add another receive address.
 
 Ledger users must unlock the device and open the Bitcoin app. Trezor users should have Trezor Bridge
 or Trezor Suite support available for the device connection, and should allow local network access

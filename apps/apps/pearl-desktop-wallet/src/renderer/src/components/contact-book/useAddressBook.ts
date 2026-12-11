@@ -1,8 +1,8 @@
 import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useContactsStore} from '../../store/contactsStore';
 import {useWalletStore} from '../../store/walletStore';
+import {defaultHardwareAccountName} from '../../lib/accounts.ts';
 import {
-  getHardwareWalletProviderName,
   normalizePearlNetwork,
   pearlTaprootScriptFromAddress,
   type HardwareWalletVendor,
@@ -34,9 +34,7 @@ function listKnownHardwareAddresses(): KnownAddress[] {
     for (const vendor of HARDWARE_VENDORS) {
       for (const account of listStoredHardwareAccounts(normalizePearlNetwork(network), vendor)) {
         const networkSuffix = account.network === 'testnet' ? ' (testnet)' : '';
-        const accountName =
-          account.label?.trim() ||
-          `${getHardwareWalletProviderName(vendor)} #${account.addressIndex}`;
+        const accountName = account.label?.trim() || defaultHardwareAccountName(account);
         // Ownership is marked by the badge/section, not baked into the name.
         entries.push({
           address: account.address,

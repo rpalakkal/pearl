@@ -7,6 +7,7 @@ import {
   getBitcoinDeviceDisplayAddress,
   getHardwareWalletAddressIndexFromPath,
   getHardwareWalletErrorMessage,
+  getHardwareWalletPathIndexes,
   getPearlHardwareWalletAccountPath,
   getPearlHardwareWalletPath,
   isLedgerUnsupportedTaprootAddressError,
@@ -90,6 +91,22 @@ test('uses Bitcoin-family BIP86 paths accepted by hardware Bitcoin apps', () => 
   assert.equal(getPearlHardwareWalletPath('testnet', 'trezor'), "m/86'/1'/0'/0/0");
   assert.equal(getPearlHardwareWalletPath('mainnet', 'ledger', 2), "m/86'/0'/0'/0/2");
   assert.equal(getPearlHardwareWalletPath('testnet', 'ledger', 999), "m/86'/1'/0'/0/999");
+  assert.equal(getPearlHardwareWalletPath('mainnet', 'ledger', 0, 1), "m/86'/0'/1'/0/0");
+  assert.equal(getPearlHardwareWalletAccountPath('testnet', 'trezor', 100), "m/86'/1'/100'");
+  assert.deepEqual(getHardwareWalletPathIndexes("m/86'/1'/100'/0/7", 'testnet', 'trezor'), {
+    accountIndex: 100,
+    addressIndex: 7,
+  });
+  assert.throws(() => getPearlHardwareWalletPath('mainnet', 'ledger', 0, 101), /account index/);
+  assert.throws(() => getPearlHardwareWalletPath('mainnet', 'ledger', 0, 1.5), /account index/);
+  assert.throws(
+    () => getHardwareWalletPathIndexes("m/86'/0'/101'/0/0", 'mainnet', 'ledger'),
+    /unsupported derivation path/
+  );
+  assert.throws(
+    () => getHardwareWalletPathIndexes("m/86'/0'/1/0/0", 'mainnet', 'ledger'),
+    /unsupported derivation path/
+  );
   assert.equal(getHardwareWalletAddressIndexFromPath("m/86'/0'/0'/0/2", 'mainnet', 'ledger'), 2);
   assert.equal(getPearlHardwareWalletAccountPath('mainnet', 'ledger'), "m/86'/0'/0'");
   assert.equal(getPearlHardwareWalletAccountPath('testnet', 'trezor'), "m/86'/1'/0'");
@@ -225,6 +242,20 @@ test('keeps accounts from two devices at the same vendor and address index', () 
     secondDeviceAccount.address,
   ]));
   assert.notEqual(hardwareAccountId(account), hardwareAccountId(secondDeviceAccount));
+});
+
+test('restores a separate hardened account and suggests addresses within each account', () => {
+  const storage = new MemoryStorage();
+  const separateAccount = {...secondDeviceAccount, path: "m/86'/0'/1'/0/7", addressIndex: 7};
+
+  saveStoredHardwareAccount(account, storage);
+  saveStoredHardwareAccount(separateAccount, storage);
+
+  const stored = listStoredHardwareAccounts('mainnet', 'ledger', storage);
+  assert.deepEqual(stored, [account, separateAccount]);
+  assert.equal(getNextHardwareWalletAddressIndex(stored, 0), 1);
+  assert.equal(getNextHardwareWalletAddressIndex(stored, 1), 8);
+  assert.equal(getNextHardwareWalletAddressIndex(stored, 2), 0);
 });
 
 test('renames hardware accounts without changing their identity', () => {

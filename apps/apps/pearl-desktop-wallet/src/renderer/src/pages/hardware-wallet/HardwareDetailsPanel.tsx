@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import type {HardwareWalletDetailsModel, HardwareWalletViewActions} from './viewModel.ts';
+import {getHardwareWalletPathIndexes} from '../../lib/hardwareWallet.ts';
 
 export function HardwareDetailsPanel({
   actions,
@@ -23,6 +24,9 @@ export function HardwareDetailsPanel({
   hasPendingDeviceOperation: boolean;
   model: HardwareWalletDetailsModel;
 }) {
+  const {path, network, vendor} = model.hardwareAddress;
+  const {accountIndex} = getHardwareWalletPathIndexes(path, network, vendor);
+
   return (
     <>
       <div className="grid gap-3 text-sm sm:grid-cols-2">
@@ -35,6 +39,7 @@ export function HardwareDetailsPanel({
           }
         />
         <HardwareDetail label="Network" value={model.hardwareAddress.network} />
+        <HardwareDetail label="Account Index" value={String(accountIndex)} />
         <HardwareDetail label="Address Index" value={String(model.hardwareAddress.addressIndex)} />
         <HardwareDetail label="Path" value={model.hardwareAddress.path} />
         <HardwareDetail label="Public Key" value={model.hardwareAddress.publicKey} copyable />
