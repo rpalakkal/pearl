@@ -211,7 +211,7 @@ export function removeActiveSetupFiles(): void {
   }
 }
 
-export function removeStaleSetupFiles(baseWalletDir: string): void {
+export function removeStaleSetupFiles(baseWalletDir: string, onlyWalletName?: string): void {
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(baseWalletDir, { withFileTypes: true });
@@ -219,7 +219,8 @@ export function removeStaleSetupFiles(baseWalletDir: string): void {
     return;
   }
   for (const entry of entries) {
-    if (!entry.isDirectory() || !isValidFilename(entry.name)) {
+    if (!entry.isDirectory() || !isValidFilename(entry.name) ||
+        (onlyWalletName !== undefined && entry.name !== onlyWalletName)) {
       continue;
     }
     let entryDir: string;

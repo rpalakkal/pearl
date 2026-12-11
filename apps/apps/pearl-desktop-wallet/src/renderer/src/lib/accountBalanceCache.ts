@@ -1,7 +1,4 @@
-// Last-known balances per account id, for display in the account switcher.
-// Live queries are wrong here: only the active software wallet has a running
-// process, and hardware balance reads spin up the chain host — far too heavy
-// for opening a dropdown. Values refresh whenever an account is active.
+// Cache the last balance for each hardware account for the account picker.
 
 export interface CachedBalance {
   balancePrl: number;

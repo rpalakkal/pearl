@@ -11,9 +11,9 @@ import {accountDisplayName, type WalletAccount} from '../../lib/accounts';
 
 /**
  * Dashboard for an active hardware account: balance (local Oyster or
- * indexer), backfill, and the same action layout as the software dashboard.
+ * indexer), and backfill.
  */
-export function HardwareDashboard({account}: {account: WalletAccount & {kind: 'hardware'}}) {
+export function HardwareDashboard({account}: {account: WalletAccount}) {
   const navigate = useNavigate();
   const hardware = useHardwareAccount(account);
   const activity = useHardwareActivity(account);

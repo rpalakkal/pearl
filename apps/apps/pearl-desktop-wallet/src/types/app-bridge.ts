@@ -45,51 +45,7 @@ interface AddressBackfillStatus {
   error?: string;
 }
 
-// Subset of the wallet RPC's listunspent result that the renderer needs for
-// client-side fee/spendable estimation.
-interface WalletUnspentOutput {
-  txid: string;
-  vout: number;
-  amount: number;
-  confirmations: number;
-  spendable: boolean;
-}
-
 interface WalletApi {
-  getNewAddress: () => Promise<string>;
-
-  unlockWallet: (passphrase: string, timeout?: number) => Promise<void>;
-
-  lockWallet: () => Promise<void>;
-
-  forceLockWallet: () => Promise<void>;
-
-  changeWalletPassphrase: (currentPassword: string, newPassword: string) => Promise<void>;
-
-  sendFromDefaultAccount: (toAddress: string, amount: number, feeRate: number) => Promise<string>;
-
-  // Never call without the user's explicit confirmation: a peer may already
-  // hold the transaction, so spending its freed inputs is a double spend.
-  removeTransaction: (txid: string) => Promise<string[]>;
-
-  rebroadcastTransaction: (txid: string) => Promise<string[]>;
-
-  listAllTransactions: () => Promise<Transaction[]>;
-
-  listTransactions: (count?: number, from?: number) => Promise<Transaction[]>;
-
-  listRecentTransactions: (count: number) => Promise<Transaction[]>;
-
-  getBalance: (account?: string, minconf?: number) => Promise<number>;
-
-  listUnspent: (minconf?: number, maxconf?: number) => Promise<WalletUnspentOutput[]>;
-
-  getReceivedByAddress: (address: string) => Promise<number>;
-
-  validateAddress: (address: string) => Promise<{isValid: boolean}>;
-
-  getAddressesByAccount: (account?: string) => Promise<string[]>;
-
   estimateFee: (numBlocks: number, network?: AppNetwork) => Promise<number>;
 
   rescanAddress: (
@@ -213,8 +169,7 @@ interface SendHistoryApi {
   getRecipientStatus: (address: string, network: AppNetwork) => Promise<RecipientSendStatus>;
 }
 
-// App-wide lock: one password gates the app; software wallet passphrases are
-// stored in an encrypted vault held by the main process.
+// The app password unlocks the main process's local vault.
 type AppLockStatus = 'uninitialized' | 'locked' | 'unlocked';
 
 interface AppLockApi {
@@ -228,57 +183,10 @@ interface AppLockApi {
 
   changePassword: (current: string, next: string) => Promise<void>;
 
-  hasWalletPassphrase: (walletName: string) => Promise<boolean>;
-
-  // Migration: stores a legacy wallet passphrase the user just typed, after
-  // main verifies it against the running wallet.
-  storeWalletPassphrase: (walletName: string, passphrase: string) => Promise<void>;
-
-  // Recovery phrases are vaulted at create/import; wallets created before
-  // that existed have none (hasWalletMnemonic=false).
-  hasWalletMnemonic: (walletName: string) => Promise<boolean>;
-
-  revealWalletMnemonic: (walletName: string, password: string) => Promise<string | null>;
-
-  // Forgot-password reset: deletes the vault and all software wallet data.
   reset: () => Promise<void>;
 }
 
-interface WalletSendError {
-  code?: number;
-  message: string;
-}
-
-type WalletSendResult = {ok: true; txid: string} | {ok: false; error: WalletSendError};
-
-type WalletBridgeApi = Omit<WalletApi, 'sendFromDefaultAccount'> & {
-  sendFromDefaultAccount: (...args: Parameters<WalletApi['sendFromDefaultAccount']>) => Promise<WalletSendResult>;
-};
-
 interface ManagerApi {
-  getWalletsStats: () => {name?: string};
-
-  // Starts the wallet process and auto-unlocks it from the app-lock vault;
-  // passphraseAvailable=false means the one-time migration prompt is needed.
-  selectWallet: (walletName: string) => Promise<{passphraseAvailable: boolean}>;
-
-  create: (options: {name: string; password?: string}) => Promise<{seed: string}>;
-
-  import: (options: {
-    name: string;
-    seed: string;
-    password?: string;
-  }) => Promise<{name: string; seed: string}>;
-
-  renameWallet: (oldName: string, newName: string) => Promise<{name: string}>;
-
-  deleteWallet: (name: string, password: string) => Promise<void>;
-
-  getExistingWallets: () => Promise<{
-    walletNames: string[];
-    defaultWallet: string | undefined;
-  }>;
-
   // Network management
   getNetworkInfo: () => Promise<{
     currentNetwork: string;
@@ -337,32 +245,12 @@ interface SyncProgress {
 }
 
 interface SyncApi {
-  getSyncProgress: () => Promise<SyncProgress>;
-
-  isSyncing: () => Promise<{
-    syncing: boolean;
-    walletHeight?: number;
-    networkHeight?: number;
-    error?: string;
-  }>;
-
-  waitForSync: () => Promise<
-    | {
-        success: true;
-        synced: boolean;
-        error?: undefined;
-      }
-    | {
-        success: true;
-        synced: boolean;
-        error: string;
-      }
-  >;
+  getSyncProgress: () => Promise<SyncProgress | null>;
 }
 
 interface AppBridge {
   window: Ipc<WindowApi>;
-  wallet: Ipc<WalletBridgeApi>;
+  wallet: Ipc<WalletApi>;
   hardwareWallet: Ipc<HardwareWalletApi>;
   contacts: Ipc<ContactsApi>;
   sendHistory: Ipc<SendHistoryApi>;
@@ -376,10 +264,6 @@ export type {
   AppBridge,
   WindowApi,
   WalletApi,
-  WalletBridgeApi,
-  WalletSendError,
-  WalletSendResult,
-  WalletUnspentOutput,
   AddressBackfillStatus,
   HardwareWalletApi,
   HardwareBalanceSource,

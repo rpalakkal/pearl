@@ -150,8 +150,8 @@ test('WalletProcess passes --configfile instead of --username/--password and wip
     wp.getBinaryPath = () => '/fake/oyster';
     wp.killExistingWalletProcesses = async () => {};
 
-    // 1. Setup child (createWalletAndGetSeed)
-    const createPromise = wp.createWalletAndGetSeed('secret-pass');
+    // 1. Setup child (createChainHostWallet)
+    const createPromise = wp.createChainHostWallet('secret-pass');
     while (spawned.length < 1) {
       await new Promise(resolve => setTimeout(resolve, 10));
     }
@@ -163,7 +163,6 @@ test('WalletProcess passes --configfile instead of --username/--password and wip
     const setupConfPath = setupConfArg.slice('--configfile='.length);
     assert.equal(fs.readFileSync(setupConfPath, 'utf8'), `username=${rpcUser}\npassword=${rpcPassword}\n`);
 
-    spawned[0].child.stdout.emit('data', 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu\n');
     spawned[0].child.finish(0);
     const createResult = await createPromise;
     assert.equal(createResult.success, true);

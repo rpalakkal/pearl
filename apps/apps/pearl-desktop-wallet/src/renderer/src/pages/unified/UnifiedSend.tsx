@@ -1,24 +1,21 @@
-import {useNavigate} from 'react-router-dom';
-import SendTransaction from '../send-transaction/SendTransaction';
+import {Navigate, useNavigate} from 'react-router-dom';
 import SendHeader from '../send-transaction/SendHeader';
 import {HardwareSendPanel} from '../hardware-wallet/HardwareSendPanel';
 import {useHardwareAccount} from '../../hooks/hardware/useHardwareAccount';
 import {useActiveAccount} from '../../store/accountsStore';
 import type {WalletAccount} from '../../lib/accounts';
 
-// The /send route: software wallet form or the staged hardware send flow,
-// depending on the active account.
 export default function UnifiedSend() {
   const active = useActiveAccount();
 
-  if (active?.kind === 'hardware') {
+  if (active) {
     return <HardwareSendPage key={active.id} account={active} />;
   }
 
-  return <SendTransaction />;
+  return <Navigate to="/wallet" replace />;
 }
 
-function HardwareSendPage({account}: {account: WalletAccount & {kind: 'hardware'}}) {
+function HardwareSendPage({account}: {account: WalletAccount}) {
   const navigate = useNavigate();
   const hardware = useHardwareAccount(account);
 

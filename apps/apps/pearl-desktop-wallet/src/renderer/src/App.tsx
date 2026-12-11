@@ -1,7 +1,5 @@
 import {HashRouter as Router, Routes, Route, Navigate, useLocation} from 'react-router-dom';
 import WelcomePage from './pages/WelcomePage';
-import ImportAccount from './pages/ImportAccount';
-import CreateWallet from './pages/create-wallet/CreateWallet';
 import ActivityPage from './pages/ActivityPage';
 import ContactsPage from './pages/ContactsPage';
 import UnifiedDashboard from './pages/unified/UnifiedDashboard';
@@ -14,7 +12,6 @@ import ChangePassword from './pages/ChangePassword';
 import ConnectHardware from './pages/onboarding/ConnectHardware';
 import AppShell from './components/app-shell/AppShell';
 import {useNavigate} from 'react-router-dom';
-import {SyncWallet} from './SyncWallet';
 import {MajorUpgradeBanner} from './components/MajorUpgradeBanner';
 import {Toaster} from '@/components/ui/toaster';
 import './App.css';
@@ -32,8 +29,8 @@ function AppContent() {
           <Route path="/" element={<WelcomePage />} />
           <Route path="/unlock" element={<AppLockScreen />} />
           <Route path="/setup" element={<AppLockSetup />} />
-          <Route path="/import-account" element={<ImportAccount />} />
-          <Route path="/onboarding/create" element={<CreateWallet />} />
+          <Route path="/import-account" element={<Navigate to="/onboarding/connect-hardware" replace />} />
+          <Route path="/onboarding/create" element={<Navigate to="/onboarding/connect-hardware" replace />} />
           <Route path="/onboarding/connect-hardware" element={<ConnectHardware />} />
 
           {/* Everything behind the lock shares the shell (account switcher,
@@ -67,7 +64,6 @@ function AppContent() {
 function App() {
   return (
     <Router>
-      <SyncWallet />
       <AppContent />
       <Toaster />
     </Router>

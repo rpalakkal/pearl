@@ -2,14 +2,6 @@ import { ipcMain } from 'electron';
 import { ManagerService } from '../services/manager-service';
 
 function registerManagerIpc(ms: ManagerService) {
-  ipcMain.handle('get-wallets-stats', () => ms.getWalletsStats());
-  ipcMain.handle('select-wallet', (_, walletName) => ms.selectWallet(walletName));
-  ipcMain.handle('wallet-create', (_, options) => ms.create(options));
-  ipcMain.handle('wallet-import', (_, options) => ms.import(options));
-  ipcMain.handle('wallet-rename', (_, oldName, newName) => ms.renameWallet(oldName, newName));
-  ipcMain.handle('wallet-delete', (_, name, password) => ms.deleteWallet(name, password));
-  ipcMain.handle('get-existing-wallets', () => ms.getExistingWallets());
-
   // Network management
   ipcMain.handle('get-network-info', () => ms.getNetworkInfo());
   ipcMain.handle('set-network', (_, network) => ms.setNetwork(network));

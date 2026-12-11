@@ -12,7 +12,6 @@ import {
 import { toast } from '@/components/ui/use-toast';
 import { PeerSettingsModal } from './PeerSettingsModal';
 import { useUpdateStatus, openReleasePage } from '../hooks/useUpdateStatus';
-import { useActiveAccount } from '../store/accountsStore';
 
 // Routes outside the app lock, where navigation targets like /contacts and
 // /change-password (which live inside the shell) are unavailable.
@@ -25,7 +24,6 @@ export function SettingsButton() {
   const [isCheckingUpdates, setIsCheckingUpdates] = useState(false);
   const [version, setVersion] = useState<string | null>(null);
   const updateStatus = useUpdateStatus();
-  const active = useActiveAccount();
   const isLockedContext = LOCKED_ROUTES.includes(pathname);
 
   useEffect(() => {
@@ -77,7 +75,7 @@ export function SettingsButton() {
               Contacts
             </DropdownMenuItem>
           )}
-          {!isLockedContext && active?.kind === 'software' && (
+          {!isLockedContext && (
             <DropdownMenuItem onSelect={() => navigate('/change-password')}>
               <Key className="h-4 w-4" />
               Change app password

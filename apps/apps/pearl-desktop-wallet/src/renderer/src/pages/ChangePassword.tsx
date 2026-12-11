@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { ArrowLeft, Key, Eye, EyeOff, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import PasswordStrength from './create-wallet/PasswordStrength';
+import PasswordStrength from './app-lock/PasswordStrength';
 import { getErrorMessage } from '../lib/utils';
 
-// Changes the app-wide password (re-encrypts the vault). Individual wallet
-// passphrases are managed by the vault and are not user-facing anymore.
+// Changes the app password and re-encrypts the local vault.
 export default function ChangePassword() {
   const navigate = useNavigate();
   const [currentPassword, setCurrentPassword] = useState('');
@@ -233,7 +232,7 @@ export default function ChangePassword() {
               <p className="mb-2 font-medium text-amber-800">Security Notice:</p>
               <ul className="space-y-1 text-amber-700">
                 <li>• Make sure to remember your new password</li>
-                <li>• This will update the password for all wallet operations</li>
+                <li>• This changes the password used to unlock Pearl Wallet</li>
               </ul>
             </div>
           </div>

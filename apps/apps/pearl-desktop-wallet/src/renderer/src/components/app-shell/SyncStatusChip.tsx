@@ -5,7 +5,7 @@ import {useActiveAccount} from '../../store/accountsStore';
 // For hardware-only accounts the chain host starts lazily on the first
 // balance read, so an honest "Connecting…" covers the gap.
 export function SyncStatusChip() {
-  const {syncPhase, headerHeight, blockHeight, bestPeerHeight, isBlockchainSynced} =
+  const {syncPhase, headerHeight, filterHeaderHeight, blockHeight, bestPeerHeight, isBlockchainSynced} =
     useWalletStore();
   const active = useActiveAccount();
 
@@ -15,9 +15,12 @@ export function SyncStatusChip() {
   if (isBlockchainSynced) {
     dotClass = 'bg-green-500';
     label = `Synced · #${headerHeight.toLocaleString()}`;
-  } else if (syncPhase === 'headers' || syncPhase === 'filters') {
+  } else if (syncPhase === 'headers') {
     dotClass = 'bg-amber-500';
     label = `Syncing headers ${percent(headerHeight, bestPeerHeight)}%`;
+  } else if (syncPhase === 'filters') {
+    dotClass = 'bg-amber-500';
+    label = `Syncing filters ${percent(filterHeaderHeight, headerHeight)}%`;
   } else if (syncPhase === 'blocks') {
     dotClass = 'bg-amber-500';
     label = `Scanning blocks ${percent(blockHeight, headerHeight || bestPeerHeight)}%`;

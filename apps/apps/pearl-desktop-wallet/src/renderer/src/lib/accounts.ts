@@ -1,7 +1,3 @@
-/**
- * Unified account model: seed-based software wallets and hardware accounts
- * presented as one list. Pure helpers here; live state in accountsStore.
- */
 import {
   listStoredHardwareAccounts,
   type HardwareWalletAccountStorage,
@@ -14,13 +10,7 @@ import {
   type PearlNetwork,
 } from './hardwareWallet.ts';
 
-export type WalletAccount =
-  | {kind: 'software'; id: string; name: string}
-  | ({kind: 'hardware'; id: string} & StoredHardwareAccount);
-
-export function softwareAccountId(name: string): string {
-  return `software:${name}`;
-}
+export type WalletAccount = StoredHardwareAccount & {id: string};
 
 // The address is derived from the device public key, so it uniquely
 // identifies a device key at a derivation path for the network. Keying the id by
@@ -44,32 +34,19 @@ export function enumerateHardwareAccounts(
 }
 
 export function buildAccountList(
-  walletNames: string[],
   hardwareAccounts: StoredHardwareAccount[]
 ): WalletAccount[] {
-  return [
-    ...walletNames.map(name => ({
-      kind: 'software' as const,
-      id: softwareAccountId(name),
-      name,
-    })),
-    ...hardwareAccounts.map(account => ({
-      kind: 'hardware' as const,
-      id: hardwareAccountId(account),
-      ...account,
-    })),
-  ];
+  return hardwareAccounts.map(account => ({...account, id: hardwareAccountId(account)}));
 }
 
 // Which account to activate: the persisted choice when it still exists,
-// otherwise the first software wallet, otherwise the first hardware account.
+// otherwise the first remembered hardware account.
 export function resolveActiveAccount(
   accounts: WalletAccount[],
   persistedId: string | null
 ): WalletAccount | null {
   return (
     accounts.find(account => account.id === persistedId) ??
-    accounts.find(account => account.kind === 'software') ??
     accounts[0] ??
     null
   );
@@ -110,9 +87,6 @@ export function persistActiveAccountId(
 }
 
 export function accountDisplayName(account: WalletAccount): string {
-  if (account.kind === 'software') {
-    return account.name;
-  }
   const label = account.label?.trim();
   if (label) {
     return label;

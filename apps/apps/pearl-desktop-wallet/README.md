@@ -1,7 +1,11 @@
 # Pearl Desktop Wallet
 
-A modern, secure desktop wallet application for the Pearl blockchain network. Built with Electron,
-React, and TypeScript.
+A desktop wallet for Ledger and Trezor accounts on the Pearl network. Oyster runs in the
+background to sync chain data and broadcast hardware-signed transactions.
+
+Upgrading preserves existing software wallet directories and encrypted credentials. The desktop
+app opens hardware accounts. An app-password reset archives the old vault in
+`~/.pearl-wallet/settings/vault-archive-*/`.
 
 To install a released build, use the one-line installers in the
 [root README](../../../README.md#install-the-desktop-wallet). The rest of this document covers building

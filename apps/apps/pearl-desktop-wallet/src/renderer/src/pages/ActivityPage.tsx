@@ -1,12 +1,9 @@
 import {ArrowLeft, RefreshCw, Search} from 'lucide-react';
 import {Transaction} from '../../../types/transaction';
-import {getErrorMessage} from '../lib/utils';
-import {useWalletStore} from '../store/walletStore';
-import {usePagination} from '../hooks/usePagination';
 import {useHardwareActivity} from '../hooks/hardware/useHardwareActivity';
 import {useAccountsStore, useActiveAccount} from '../store/accountsStore';
 import {Button} from '@/components/ui/button';
-import {ActivityRow, type ActivityAddressRole} from '../components/activity/ActivityRow';
+import {ActivityRow} from '../components/activity/ActivityRow';
 import {
   groupActivities,
   matchesActivityFilter,
@@ -29,53 +26,13 @@ const FILTERS: Array<{value: ActivityFilter; label: string}> = [
 export default function ActivityPage({onBack}: ActivityPageProps) {
   const active = useActiveAccount();
   const network = useAccountsStore(state => state.network);
-  const isHardware = active?.kind === 'hardware';
-  const software = usePagination({pageSize: 25, enabled: !isHardware, resetKey: active?.id ?? null});
-  const hardware = useHardwareActivity(isHardware ? active : null);
-  const {activities, loading, hasMore, loadMore} = isHardware ? hardware : software;
+  const hardware = useHardwareActivity(active);
+  const {activities, loading, hasMore, loadMore} = hardware;
   const {resolveAddress} = useAddressBook();
-  const syncWalletData = useWalletStore(state => state.syncWalletData);
 
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const [query, setQuery] = useState('');
   const [addContactAddress, setAddContactAddress] = useState<string | null>(null);
-  const [pendingAction, setPendingAction] = useState(false);
-
-  async function managePending(txid: string, action: 'remove' | 'rebroadcast') {
-    setPendingAction(true);
-    try {
-      if (action === 'remove') {
-        const {response} = await window.appBridge.window.showMessageBox({
-          type: 'warning',
-          title: 'Remove pending transaction',
-          message: 'Remove this transaction from the wallet?',
-          detail: 'Its inputs become spendable again and any pending transactions spending from it are removed. A peer that already has this transaction can still confirm it.',
-          buttons: ['Cancel', 'Remove'],
-          defaultId: 0,
-          cancelId: 0,
-        });
-        if (response !== 1) return;
-        await window.appBridge.wallet.removeTransaction(txid);
-      } else {
-        await window.appBridge.wallet.rebroadcastTransaction(txid);
-        await window.appBridge.window.showMessageBox({
-          type: 'info',
-          message: 'A peer requested the transaction.',
-        });
-      }
-    } catch (error) {
-      await window.appBridge.window.showMessageBox({
-        type: 'error',
-        title: action === 'remove' ? 'Remove failed' : 'Rebroadcast failed',
-        message: getErrorMessage(error),
-      });
-    } finally {
-      software.refresh();
-      void syncWalletData();
-      setPendingAction(false);
-    }
-  }
-
   const isFiltered = filter !== 'all' || query.trim() !== '';
   const filtered = useMemo(
     () => activities.filter((tx: Transaction) => matchesActivityFilter(tx, filter, query)),
@@ -105,15 +62,8 @@ export default function ActivityPage({onBack}: ActivityPageProps) {
     return () => observer.disconnect();
   }, [canAutoLoad]);
 
-  // Software received rows carry our own receiving address, not the sender.
-  function addressRoleFor(tx: Transaction): ActivityAddressRole {
-    return isHardware || tx.type === 'sent' ? 'counterparty' : 'own';
-  }
-
-  const totalLabel = isHardware
-    ? hardware.total !== null
-      ? `Showing ${activities.length} of ${hardware.total} transactions`
-      : `${activities.length} transactions loaded${hasMore ? ' — more available' : ''}`
+  const totalLabel = hardware.total !== null
+    ? `Showing ${activities.length} of ${hardware.total} transactions`
     : `${activities.length} transactions loaded${hasMore ? ' — more available' : ''}`;
 
   return (
@@ -130,7 +80,7 @@ export default function ActivityPage({onBack}: ActivityPageProps) {
         </button>
         <h1 className="flex-1 text-2xl font-semibold text-gray-900">Activity</h1>
         <button
-          onClick={() => (isHardware ? hardware.refresh() : software.refresh())}
+          onClick={hardware.refresh}
           disabled={loading}
           className="rounded-lg p-2 transition-colors hover:bg-gray-100 disabled:opacity-50"
           title="Refresh"
@@ -174,19 +124,18 @@ export default function ActivityPage({onBack}: ActivityPageProps) {
 
       {/* Content - Scrollable */}
       <div className="flex-1 overflow-y-auto p-6">
-        {isHardware && hardware.error && (
+        {hardware.error && (
           <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             {hardware.error}
           </div>
         )}
-        {isHardware && hardware.source === 'oyster' && !hardware.error && (
+        {hardware.source === 'oyster' && !hardware.error && (
           <div className="mb-4 text-center text-xs text-gray-400">
             Showing the local wallet's view — the network indexer is unreachable.
             {hardware.walletSyncing && ' The wallet is still syncing; history may be incomplete.'}
           </div>
         )}
-        {isHardware &&
-          hardware.backfill &&
+        {hardware.backfill &&
           (hardware.backfill.status === 'queued' || hardware.backfill.status === 'running') && (
             <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
               A history backfill is in progress (
@@ -221,27 +170,8 @@ export default function ActivityPage({onBack}: ActivityPageProps) {
                         key={`${tx.type}_${tx.txid}_${index}`}
                         tx={tx}
                         network={network}
-                        addressRole={addressRoleFor(tx)}
-                        resolved={
-                          addressRoleFor(tx) === 'counterparty'
-                            ? resolveAddress(tx.address)
-                            : null
-                        }
+                        resolved={resolveAddress(tx.address)}
                         onAddContact={setAddContactAddress}
-                        actions={
-                          !isHardware && tx.type === 'sent' && tx.confirmations === 0 && (
-                            <>
-                              <Button variant="outline" size="sm" disabled={pendingAction}
-                                onClick={() => void managePending(tx.txid, 'rebroadcast')}>
-                                Rebroadcast
-                              </Button>
-                              <Button variant="outline" size="sm" disabled={pendingAction}
-                                onClick={() => void managePending(tx.txid, 'remove')}>
-                                Remove
-                              </Button>
-                            </>
-                          )
-                        }
                       />
                     ))}
                   </div>

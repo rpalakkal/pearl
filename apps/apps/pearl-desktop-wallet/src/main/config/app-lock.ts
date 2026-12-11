@@ -346,17 +346,18 @@ export function removeWalletEntries(walletName: string): void {
   }
 }
 
-// Full reset for the forgot-password path: locks and deletes the vault file
-// (and its backup/temp artifacts). Without the vault the random wallet
-// passphrases are gone, so callers must also delete the wallet data.
-export function resetVault(): void {
+// Preserve the old encrypted credentials for any pre-existing software wallet.
+export function archiveVaultForReset(): void {
   lock();
-  for (const suffix of ['', '.bak', '.tmp']) {
-    const target = `${vaultPath()}${suffix}`;
-    try {
-      fs.rmSync(target, { force: true });
-    } catch (error) {
-      console.warn(`Failed to remove vault artifact ${target}:`, error);
+  if (!fs.existsSync(vaultPath())) {
+    return;
+  }
+
+  const archive = fs.mkdtempSync(path.join(settingsDir(), 'vault-archive-'));
+  for (const suffix of ['.bak', '.tmp', '']) {
+    const file = `${vaultPath()}${suffix}`;
+    if (fs.existsSync(file)) {
+      fs.renameSync(file, path.join(archive, path.basename(file)));
     }
   }
 }

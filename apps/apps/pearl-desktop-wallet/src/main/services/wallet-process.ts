@@ -126,18 +126,9 @@ class WalletProcess {
     return buildWalletArgs(this.config, getCurrentNetworkConfig(), configFilePath);
   }
 
-  createWalletAndGetSeed(passphrase?: string) {
-    return this.runSetupProcess(passphrase);
-  }
-
-  importWalletFromSeed(seed: string, passphrase?: string) {
-    return this.runSetupProcess(passphrase, seed);
-  }
-
-  private async runSetupProcess(
-    passphrase: string = 'walletpass',
-    seed?: string
-  ): Promise<{ success: true; message: string; seed?: string } | { success: false; error: string }> {
+  async createChainHostWallet(
+    passphrase: string
+  ): Promise<{success: true} | {success: false; error: string}> {
     const binaryPath = this.getBinaryPath();
 
     try {
@@ -147,25 +138,7 @@ class WalletProcess {
       if (fs.lstatSync(networkDir, {throwIfNoEntry: false})?.isSymbolicLink()) {
         throw new Error('Wallet network directory must not be a symbolic link');
       }
-      // Keep the wallet-independent SPV state available for rescans.
-      const networkWalletDb = assertPathContained(networkDir, path.join(networkDir, 'wallet.db'));
-      if (fs.existsSync(networkWalletDb)) {
-        fs.unlinkSync(networkWalletDb);
-      }
-
-      const walletDbPath = assertPathContained(safeDataDir, path.join(safeDataDir, 'wallet.db'));
-      if (fs.existsSync(walletDbPath)) {
-        fs.unlinkSync(walletDbPath);
-      }
-
-      const isImport = !!seed;
-      const walletConfig = {
-        seed,
-        privatepassphrase: passphrase,
-        bday: isImport ? '1724644369' : undefined,
-      };
-
-      const walletConfigFile = writeSetupFile(safeDataDir, JSON.stringify(walletConfig, null, 2));
+      const walletConfigFile = writeSetupFile(safeDataDir, JSON.stringify({privatepassphrase: passphrase}));
       const setupGeneration = setupFileGeneration(walletConfigFile);
       let rpcConfigFile: string;
       let rpcConfigGeneration: number;
@@ -177,9 +150,7 @@ class WalletProcess {
         throw error;
       }
 
-      return new Promise<
-        { success: true; message: string; seed?: string } | { success: false; error: string }
-      >(resolve => {
+      return new Promise<{success: true} | {success: false; error: string}>(resolve => {
         const cleanup = () => {
           // Ignore a close that arrives after a retry has rewritten these paths.
           removeSetupFile(walletConfigFile, setupGeneration);
@@ -191,28 +162,15 @@ class WalletProcess {
           args.push(`--createfromfile=${walletConfigFile}`);
 
           const childProcess = spawn(binaryPath, args, {
-            stdio: isImport ? ['ignore', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe'],
+            // Oyster prints the internal wallet's mnemonic to stdout. Discard it.
+            stdio: ['ignore', 'ignore', 'pipe'],
           });
           this.setupChild = childProcess;
           this.setupFile = walletConfigFile;
           this.setupRpcConfigFile = rpcConfigFile;
 
-          let output = '';
           let errorOutput = '';
           let hasResolved = false;
-          let extractedSeed = '';
-
-          childProcess.stdout?.on('data', data => {
-            const text = data.toString();
-            output += text;
-
-            if (!isImport) {
-              const seedMatch = text.match(/^([a-z]+(?: [a-z]+){11})$/m);
-              if (seedMatch) {
-                extractedSeed = seedMatch[1] ? seedMatch[1].trim() : seedMatch[0].trim();
-              }
-            }
-          });
 
           childProcess.stderr?.on('data', data => {
             errorOutput += data.toString();
@@ -236,7 +194,7 @@ class WalletProcess {
               // Wipe only from the close handler, after the child has exited.
               resolve({
                 success: false,
-                error: `Wallet ${isImport ? 'import' : 'creation'} timed out after 30 seconds`,
+                error: 'Chain host wallet creation timed out after 30 seconds',
               });
             }
           }, SETUP_TIMEOUT_MS);
@@ -253,25 +211,9 @@ class WalletProcess {
             if (!hasResolved) {
               hasResolved = true;
               if (code === 0) {
-                if (isImport) {
-                  resolve({ success: true, message: 'Wallet imported successfully' });
-                } else if (extractedSeed) {
-                  resolve({
-                    success: true,
-                    seed: extractedSeed,
-                    message: 'Wallet created successfully',
-                  });
-                } else {
-                  resolve({
-                    success: false,
-                    error: 'Wallet creation succeeded but no seed found in output',
-                  });
-                }
+                resolve({success: true});
               } else {
-                resolve({
-                  success: false,
-                  error: `Wallet ${isImport ? 'import' : 'creation'} failed with code: ${code}. Output: ${errorOutput || output}`,
-                });
+                resolve({success: false, error: `Chain host wallet creation failed (exit ${code}): ${errorOutput}`});
               }
             }
           });

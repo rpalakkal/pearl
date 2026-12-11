@@ -35,10 +35,6 @@ export interface ListUnspentResult {
 class WalletRpcMethods {
   constructor(private readonly rpc: RpcClient) { }
 
-  getInfo() {
-    return this.rpc.call<any>('getinfo', []);
-  }
-
   getSyncProgress(): Promise<SyncProgress> {
     return this.rpc
       .call<{
@@ -57,66 +53,24 @@ class WalletRpcMethods {
       }));
   }
 
-  chainSynced() {
-    return this.rpc.call<boolean>('chainsynced', []);
-  }
-
-  getAddressesByAccount(account: string = 'default') {
-    return this.rpc.call<string[]>('getaddressesbyaccount', [account]);
-  }
-
-  importPrivateKey(privateKey: string, label: string = '', rescan: boolean = false) {
-    return this.rpc.call<void>('importprivkey', [privateKey, label, rescan]);
-  }
-
   importPublicKey(publicKey: string, rescan: boolean = false) {
     return this.rpc.call<void>('importpubkey', [publicKey, rescan]);
-  }
-
-  getNewAddress(account: string = 'default') {
-    return this.rpc.call<string>('getnewaddress', [account]);
   }
 
   getBalance(account: string = 'default', minconf: number = 1) {
     return this.rpc.call<number>('getbalance', [account, minconf]);
   }
 
-  getReceivedByAddress(address: string) {
-    return this.rpc.call<number>('getreceivedbyaddress', [address]);
-  }
-
   listAllTransactions() {
     return this.rpc.call<any>('listalltransactions', []);
-  }
-
-  listTransactions(count: number = 10, from: number = 0) {
-    // Passing account gives an error: Transactions are not yet grouped by account
-    return this.rpc.call<any>('listtransactions', [undefined, count, from]);
   }
 
   listUnspent(minconf: number = 0, maxconf: number = 9999999) {
     return this.rpc.call<ListUnspentResult[]>('listunspent', [minconf, maxconf]);
   }
 
-  unlockWallet(passphrase: string, timeout: number = 3600) {
-    return this.rpc.call<void>('walletpassphrase', [passphrase, timeout]);
-  }
-
-  lockWallet(timeoutMs?: number) {
-    return this.rpc.call<void>('walletlock', [], timeoutMs);
-  }
-
   stopDaemon(timeoutMs: number) {
     return this.rpc.call<string>('stop', [], timeoutMs);
-  }
-
-  changeWalletPassphrase(oldPassphrase: string, newPassphrase: string) {
-    return this.rpc.call<void>('walletpassphrasechange', [oldPassphrase, newPassphrase]);
-  }
-
-  sendFromDefaultAccount(toAddress: string, amount: number, feeRate: number, minconf: number = 0) {
-    const outputs = { [toAddress]: amount };
-    return this.rpc.call<string>('sendmany', ['default', outputs, feeRate, minconf]);
   }
 
   sendRawTransaction(rawTransactionHex: string) {

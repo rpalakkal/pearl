@@ -7,7 +7,7 @@ import {
   HardwareWalletApi,
   Ipc,
   WindowApi,
-  WalletBridgeApi,
+  WalletApi,
   ManagerApi,
   SyncApi,
   UpdateApi,
@@ -26,25 +26,7 @@ const windowIpc: Ipc<WindowApi> = {
   relaunch: () => ipcRenderer.invoke('app-relaunch'),
 };
 
-const walletIpc: Ipc<WalletBridgeApi> = {
-  getNewAddress: () => ipcRenderer.invoke('wallet-get-new-address'),
-  unlockWallet: (passphrase, timeout) => ipcRenderer.invoke('wallet-unlock', passphrase, timeout),
-  lockWallet: () => ipcRenderer.invoke('wallet-lock'),
-  forceLockWallet: () => ipcRenderer.invoke('wallet-force-lock'),
-  changeWalletPassphrase: (currentPassword, newPassword) =>
-    ipcRenderer.invoke('wallet-change-password', currentPassword, newPassword),
-  sendFromDefaultAccount: (toAddress: string, amount: number, feeRate: number) =>
-    ipcRenderer.invoke('wallet-send-from-default-account', toAddress, amount, feeRate),
-  removeTransaction: txid => ipcRenderer.invoke('wallet-remove-transaction', txid),
-  rebroadcastTransaction: txid => ipcRenderer.invoke('wallet-rebroadcast-transaction', txid),
-  listAllTransactions: () => ipcRenderer.invoke('wallet-list-all-transactions'),
-  listTransactions: (count, from) => ipcRenderer.invoke('wallet-list-transactions', count, from),
-  listRecentTransactions: count => ipcRenderer.invoke('wallet-list-recent-transactions', count),
-  getBalance: (account, minconf) => ipcRenderer.invoke('wallet-get-balance', account, minconf),
-  listUnspent: (minconf, maxconf) => ipcRenderer.invoke('wallet-list-unspent', minconf, maxconf),
-  getReceivedByAddress: address => ipcRenderer.invoke('wallet-get-received-by-address', address),
-  validateAddress: address => ipcRenderer.invoke('wallet-validate-address', address),
-  getAddressesByAccount: account => ipcRenderer.invoke('wallet-get-addresses-by-account', account),
+const walletIpc: Ipc<WalletApi> = {
   estimateFee: (numBlocks, network) =>
     ipcRenderer.invoke('wallet-estimate-fee', numBlocks, network),
   rescanAddress: (address, startHeight, publicKey) =>
@@ -79,25 +61,10 @@ const appLockIpc: Ipc<AppLockApi> = {
   unlock: password => ipcRenderer.invoke('app-lock-unlock', password),
   lock: options => ipcRenderer.invoke('app-lock-lock', options),
   changePassword: (current, next) => ipcRenderer.invoke('app-lock-change-password', current, next),
-  hasWalletPassphrase: walletName =>
-    ipcRenderer.invoke('app-lock-has-wallet-passphrase', walletName),
-  storeWalletPassphrase: (walletName, passphrase) =>
-    ipcRenderer.invoke('app-lock-store-wallet-passphrase', walletName, passphrase),
-  hasWalletMnemonic: walletName =>
-    ipcRenderer.invoke('app-lock-has-wallet-mnemonic', walletName),
-  revealWalletMnemonic: (walletName, password) =>
-    ipcRenderer.invoke('app-lock-reveal-wallet-mnemonic', walletName, password),
   reset: () => ipcRenderer.invoke('app-lock-reset'),
 };
 
 const managerIpc: Ipc<ManagerApi> = {
-  getWalletsStats: () => ipcRenderer.invoke('get-wallets-stats'),
-  selectWallet: walletName => ipcRenderer.invoke('select-wallet', walletName),
-  create: options => ipcRenderer.invoke('wallet-create', options),
-  import: options => ipcRenderer.invoke('wallet-import', options),
-  renameWallet: (oldName, newName) => ipcRenderer.invoke('wallet-rename', oldName, newName),
-  deleteWallet: (name, password) => ipcRenderer.invoke('wallet-delete', name, password),
-  getExistingWallets: () => ipcRenderer.invoke('get-existing-wallets'),
   getNetworkInfo: () => ipcRenderer.invoke('get-network-info'),
   setNetwork: network => ipcRenderer.invoke('set-network', network),
   getPeerSettings: () => ipcRenderer.invoke('get-peer-settings'),
@@ -108,8 +75,6 @@ const managerIpc: Ipc<ManagerApi> = {
 
 const syncIpc: Ipc<SyncApi> = {
   getSyncProgress: () => ipcRenderer.invoke('sync-get-progress'),
-  isSyncing: () => ipcRenderer.invoke('sync-is-syncing'),
-  waitForSync: () => ipcRenderer.invoke('sync-wait-for-sync'),
 };
 
 const updateIpc: UpdateApi = {

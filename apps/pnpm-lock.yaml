@@ -160,9 +160,6 @@ importers:
       '@radix-ui/react-tooltip':
         specifier: ^1.4.1
         version: 1.4.1(@types/react-dom@19.3.0)(@types/react@19.3.3)(react-dom@19.3.1)(react@19.3.1)
-      '@tanstack/react-form':
-        specifier: ^1.33.6
-        version: 1.33.6(@types/react@19.3.3)(react-dom@19.3.1)(react@19.3.1)
       '@trezor/connect-web':
         specifier: ^9.7.4
         version: 9.7.4(@solana/sysvars@2.3.0)(fastestsmallesttextencoderdecoder@1.0.22)(tslib@2.9.1)(typescript@6.0.3)(ws@8.23.2)
@@ -184,9 +181,6 @@ importers:
       bip32:
         specifier: 5.0.1
         version: 5.0.1(typescript@6.0.3)
-      bip39:
-        specifier: ^3.1.2
-        version: 3.1.2
       bitcoinjs-lib:
         specifier: ^6.1.7
         version: 6.1.10
@@ -4822,62 +4816,6 @@ packages:
       defer-to-connect: 2.0.1
     dev: true
 
-  /@tanstack/devtools-event-client@0.5.1:
-    resolution: {integrity: sha512-MiBx6Ybr65MFatCnk8IJzhGxd4hvsvEap4aT0gXOC274rV4hm0UPNHxznB5KGYtu84aXrIAsJEBElqzdPe+eeg==}
-    engines: {node: '>=18'}
-    dev: false
-
-  /@tanstack/form-core@1.33.6:
-    resolution: {integrity: sha512-kyJN+qYVIxv4dXatQzKkay++NwEDkwS2hmZe80lRGxs4i+AbWKAucbKPndYgwSczbEoZms2VRqNeR+WnM4jucg==}
-    dependencies:
-      '@tanstack/devtools-event-client': 0.5.1
-      '@tanstack/pacer-lite': 0.1.1
-      '@tanstack/store': 0.11.3
-    dev: false
-
-  /@tanstack/pacer-lite@0.1.1:
-    resolution: {integrity: sha512-y/xtNPNt/YeyoVxE/JCx+T7yjEzpezmbb+toK8DDD1P4m7Kzs5YR956+7OKexG3f8aXgC3rLZl7b1V+yNUSy5w==}
-    engines: {node: '>=18'}
-    dev: false
-
-  /@tanstack/react-form@1.33.6(@types/react@19.3.3)(react-dom@19.3.1)(react@19.3.1):
-    resolution: {integrity: sha512-4JRcQZ0uQrsvkVEd2uZ/d6xIb711Jj/+MQjBLCFpK29xvSIRzz1h6YrA+BsQ+ZjQZNYoOugp1idLmoWpelUSgQ==}
-    peerDependencies:
-      '@tanstack/react-start': '*'
-      react: ^17.0.0 || ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@tanstack/react-start':
-        optional: true
-    dependencies:
-      '@tanstack/form-core': 1.33.6
-      '@tanstack/react-store': 0.11.4(@types/react@19.3.3)(react-dom@19.3.1)(react@19.3.1)
-      react: 19.3.1
-    transitivePeerDependencies:
-      - '@types/react'
-      - react-dom
-    dev: false
-
-  /@tanstack/react-store@0.11.4(@types/react@19.3.3)(react-dom@19.3.1)(react@19.3.1):
-    resolution: {integrity: sha512-JAQz7LcABVRbxZ6qCd4u/KqDaqBc1qmcOWz7XBTdav1Ib363HQdihCQF1A755nDhoi9VEd6UqZ5thWVKTwIIXw==}
-    peerDependencies:
-      '@types/react': ^19.3.3
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-      react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-    dependencies:
-      '@tanstack/store': 0.11.3
-      '@types/react': 19.3.3
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-      use-sync-external-store: 1.7.0(react@19.3.1)
-    dev: false
-
-  /@tanstack/store@0.11.3:
-    resolution: {integrity: sha512-/Mt3h2Qe67HmRMc5SJ+8jM2Fp7O4fBbwOlS0ujUvx34KgAvkvdLSHrJatv0PJG5fbvlDsACTawMMY4ptCpVI8w==}
-    dev: false
-
   /@trezor/analytics@1.5.0(tslib@2.9.1):
     resolution: {integrity: sha512-evILW5XJEmfPlf0TY1duOLtGJ47pdGeSKVE3P75ODEUsRNxtPVqlkOUBPmYpCxPnzS8XDmkatT8lf9/DF0G6nA==}
     peerDependencies:
@@ -6133,12 +6071,6 @@ packages:
       wif: 5.0.0
     transitivePeerDependencies:
       - typescript
-    dev: false
-
-  /bip39@3.1.2:
-    resolution: {integrity: sha512-inxKLEH+Weos8f5rBYNKuOrpOIcNWtKnrLur9x72s4Cb8w4Mm0jJktUPkev7+1pQuivxFqkiut9+AcrwunLHxA==}
-    dependencies:
-      '@noble/hashes': 1.8.0
     dev: false
 
   /bip66@2.0.0:

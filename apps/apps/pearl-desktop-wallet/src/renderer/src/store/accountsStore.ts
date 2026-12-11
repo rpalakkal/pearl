@@ -8,8 +8,6 @@ import {
   type WalletAccount,
 } from '../lib/accounts';
 import {normalizePearlNetwork, type PearlNetwork} from '../lib/hardwareWallet';
-import {useWalletStore} from './walletStore';
-import {getErrorMessage} from '../lib/utils';
 
 interface AccountsState {
   accounts: WalletAccount[];
@@ -18,16 +16,10 @@ interface AccountsState {
   accountsLoaded: boolean;
   activeAccountId: string | null;
   network: PearlNetwork;
-  switchState: 'idle' | 'starting-wallet';
-  switchError: string | null;
-  // Software wallet awaiting the one-time passphrase migration prompt.
-  migrateWalletName: string | null;
   refreshAccounts: () => Promise<WalletAccount[]>;
-  setActiveAccount: (id: string) => Promise<void>;
+  setActiveAccount: (id: string) => void;
   activateInitialAccount: () => Promise<WalletAccount | null>;
   clearActiveAccount: () => void;
-  clearMigration: () => void;
-  clearSwitchError: () => void;
 }
 
 export const useAccountsStore = create<AccountsState>()((set, get) => ({
@@ -35,9 +27,6 @@ export const useAccountsStore = create<AccountsState>()((set, get) => ({
   accountsLoaded: false,
   activeAccountId: null,
   network: 'mainnet',
-  switchState: 'idle',
-  switchError: null,
-  migrateWalletName: null,
 
   async refreshAccounts() {
     let network: PearlNetwork = get().network;
@@ -48,14 +37,7 @@ export const useAccountsStore = create<AccountsState>()((set, get) => ({
       // keep the previous network on lookup failure
     }
 
-    let walletNames: string[] = [];
-    try {
-      walletNames = (await window.appBridge.manager.getExistingWallets()).walletNames;
-    } catch (error) {
-      console.error('Failed to enumerate software wallets:', error);
-    }
-
-    const accounts = buildAccountList(walletNames, enumerateHardwareAccounts(network));
+    const accounts = buildAccountList(enumerateHardwareAccounts(network));
     set({accounts, network, accountsLoaded: true});
     return accounts;
   },
@@ -69,74 +51,23 @@ export const useAccountsStore = create<AccountsState>()((set, get) => ({
       readPersistedActiveAccountId(get().network)
     );
     if (account) {
-      await get().setActiveAccount(account.id);
+      get().setActiveAccount(account.id);
+    } else {
+      get().clearActiveAccount();
     }
     return account;
   },
 
-  async setActiveAccount(id: string) {
-    const {accounts, network, activeAccountId, switchState} = get();
-    if (switchState !== 'idle') {
-      return;
-    }
-    const account = accounts.find(a => a.id === id);
-    if (!account) {
-      return;
-    }
-
-    set({switchError: null});
-
-    if (account.kind === 'hardware') {
-      // Instant: no process change. Any running software wallet keeps serving
-      // local reads for the hardware address.
+  setActiveAccount(id: string) {
+    const {accounts, network} = get();
+    if (accounts.some(account => account.id === id)) {
       persistActiveAccountId(network, id);
       set({activeAccountId: id});
-      return;
-    }
-
-    // Software wallet: restart the wallet process (seconds).
-    if (activeAccountId === id && window.appBridge.manager) {
-      // Re-selecting the already-active software wallet is a no-op when its
-      // process is the current one.
-      try {
-        const stats = await window.appBridge.manager.getWalletsStats();
-        if (stats.name === account.name) {
-          persistActiveAccountId(network, id);
-          return;
-        }
-      } catch {
-        // fall through to a full select
-      }
-    }
-
-    set({switchState: 'starting-wallet'});
-    useWalletStore.getState().clearWalletData();
-
-    try {
-      const {passphraseAvailable} = await window.appBridge.manager.selectWallet(account.name);
-      persistActiveAccountId(network, id);
-      set({
-        activeAccountId: id,
-        migrateWalletName: passphraseAvailable ? null : account.name,
-      });
-    } catch (error) {
-      console.error('Failed to switch wallet:', error);
-      set({switchError: getErrorMessage(error, 'Failed to start the wallet')});
-    } finally {
-      set({switchState: 'idle'});
     }
   },
 
   clearActiveAccount() {
     set({activeAccountId: null});
-  },
-
-  clearMigration() {
-    set({migrateWalletName: null});
-  },
-
-  clearSwitchError() {
-    set({switchError: null});
   },
 }));
 

@@ -10,13 +10,8 @@ import {UpgradeCta} from '../../components/UpgradeCta';
 import {useAccountsStore} from '../../store/accountsStore';
 import {Button} from '@pearl/ui';
 
-type Phase = 'checking' | 'idle' | 'unlocking' | 'starting-wallet';
+type Phase = 'checking' | 'idle' | 'unlocking' | 'loading-accounts';
 
-/**
- * App-wide lock screen: one password unlocks the vault, then the persisted
- * active account is activated (a software wallet starts and auto-unlocks
- * from the vault; hardware accounts activate instantly).
- */
 export default function AppLockScreen() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -56,27 +51,10 @@ export default function AppLockScreen() {
   }, []);
 
   async function activateAndEnter() {
-    setPhase('starting-wallet');
+    setPhase('loading-accounts');
     setError(null);
 
-    const accountsStore = useAccountsStore.getState();
-    const account = await accountsStore.activateInitialAccount();
-
-    const switchError = useAccountsStore.getState().switchError;
-    if (switchError) {
-      setError(switchError);
-      accountsStore.clearSwitchError();
-      setPhase('idle');
-      return;
-    }
-
-    if (!account) {
-      // Vault exists but no accounts yet: offer onboarding.
-      navigate('/?skipCheck=true');
-      return;
-    }
-
-    // Migration prompts render inside the app shell after navigation.
+    await useAccountsStore.getState().activateInitialAccount();
     navigate(returnTo ?? '/wallet');
   }
 
@@ -100,7 +78,7 @@ export default function AppLockScreen() {
     await activateAndEnter();
   }
 
-  const isBusy = phase === 'unlocking' || phase === 'starting-wallet';
+  const isBusy = phase === 'unlocking' || phase === 'loading-accounts';
 
   if (phase === 'checking') {
     return (
@@ -173,7 +151,7 @@ export default function AppLockScreen() {
               {isBusy ? (
                 <>
                   <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                  {phase === 'starting-wallet' ? 'Starting Wallet...' : 'Unlocking...'}
+                  {phase === 'loading-accounts' ? 'Loading accounts…' : 'Unlocking...'}
                 </>
               ) : (
                 <>
@@ -185,8 +163,7 @@ export default function AppLockScreen() {
           </form>
 
           <p className="text-center text-sm text-gray-500">
-            Adding or restoring wallets is available after unlocking. If you forgot your app
-            password, you will need your recovery phrases to restore your wallets.
+            Unlock to access your remembered hardware accounts.
           </p>
 
           <div className="text-center">
@@ -200,8 +177,7 @@ export default function AppLockScreen() {
   );
 }
 
-// Forgot-password escape hatch: wipes the vault and all software wallet data
-// after a typed confirmation, then routes back to onboarding.
+// Reset the app password and remembered hardware accounts.
 function ResetAppButton({disabled}: {disabled: boolean}) {
   const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
@@ -260,16 +236,11 @@ function ResetAppButton({disabled}: {disabled: boolean}) {
             }}
           >
             <div className="space-y-2 text-sm text-gray-600">
-              <p>This permanently deletes from this device:</p>
-              <ul className="list-inside list-disc space-y-1 text-xs">
-                <li>the app password and encrypted vault</li>
-                <li>
-                  all software wallet data — restoring them afterwards requires their recovery
-                  phrases
-                </li>
-                <li>remembered hardware accounts (reconnect the device to re-add them)</li>
-              </ul>
-              <p>Contacts and network settings are kept. Funds stay on the blockchain.</p>
+              <p>
+                Resetting clears the app password and remembered hardware accounts. Reconnect
+                your devices to add them again.
+              </p>
+              <p>Contacts and network settings are kept. The old encrypted vault is archived.</p>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-gray-700">

@@ -9,9 +9,7 @@ const PAGE_SIZE = 25;
 const BACKFILL_POLL_MS = 5_000;
 
 /**
- * Transaction history for a hardware account, served by the local wallet
- * (the running user wallet or the hidden chain host). Fails soft — an error
- * yields an "unavailable" message, never a crash.
+ * Indexer-first history with the local Oyster chain host as a fallback.
  */
 export function useHardwareActivity(account: HardwareWalletAddress | null) {
   const accountKey = account ? hardwareAccountKey(account) : null;

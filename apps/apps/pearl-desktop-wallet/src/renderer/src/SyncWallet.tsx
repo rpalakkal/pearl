@@ -1,93 +1,35 @@
-import { useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
-import { useWalletStore } from './store/walletStore';
-import { useAccountsStore } from './store/accountsStore';
-import { writeCachedBalance } from './lib/accountBalanceCache';
+import {useEffect} from 'react';
+import {useWalletStore} from './store/walletStore';
 
-// Routes outside the app lock where no wallet polling should run. Everything
-// else (including the hardware page) polls while a software wallet process is
-// running — it keeps serving local reads even when a hardware account is the
-// active one.
-const LOCKED_ROUTES = ['/', '/unlock', '/setup', '/import-account', '/onboarding/create'];
-
-function SyncWallet() {
-  const { syncWalletData, updateSyncProgress, isBlockchainSynced, balance } = useWalletStore();
-  const { pathname } = useLocation();
-  // Cache the active software account's balance for the switcher. Lives here
-  // (not in walletStore) because reading accountsStore from walletStore would
-  // create a store import cycle.
-  const activeAccountId = useAccountsStore(state => state.activeAccountId);
-  const network = useAccountsStore(state => state.network);
-  const activeIsSoftware = activeAccountId?.startsWith('software:') ?? false;
+export function SyncWallet() {
+  const setProgress = useWalletStore(state => state.setProgress);
 
   useEffect(() => {
-    if (typeof balance === 'number' && activeAccountId && activeIsSoftware) {
-      writeCachedBalance(network, activeAccountId, balance);
-    }
-  }, [balance, activeAccountId, activeIsSoftware, network]);
-  const dataIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const syncIntervalRef = useRef<NodeJS.Timeout | null>(null);
-  const isUnlocked = !LOCKED_ROUTES.includes(pathname);
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
 
-  useEffect(() => {
-    if (!isUnlocked) {
-      if (dataIntervalRef.current) {
-        clearInterval(dataIntervalRef.current);
-        dataIntervalRef.current = null;
+    async function poll() {
+      let synced = false;
+      try {
+        const progress = await window.appBridge.sync.getSyncProgress();
+        if (cancelled) return;
+        setProgress(progress);
+        synced = progress?.synced ?? false;
+      } catch {
+        // Oyster may be between starts, or not ready to report progress.
       }
-      if (syncIntervalRef.current) {
-        clearInterval(syncIntervalRef.current);
-        syncIntervalRef.current = null;
+      if (!cancelled) {
+        timer = setTimeout(poll, synced ? 60_000 : 5_000);
       }
-      return;
     }
 
-    syncWalletData();
-    updateSyncProgress();
-
-    dataIntervalRef.current = setInterval(() => {
-      syncWalletData();
-    }, 10000);
-
-    syncIntervalRef.current = setInterval(() => {
-      updateSyncProgress();
-    }, 5000);
-
+    void poll();
     return () => {
-      if (dataIntervalRef.current) {
-        clearInterval(dataIntervalRef.current);
-        dataIntervalRef.current = null;
-      }
-      if (syncIntervalRef.current) {
-        clearInterval(syncIntervalRef.current);
-        syncIntervalRef.current = null;
-      }
+      cancelled = true;
+      clearTimeout(timer);
+      setProgress(null);
     };
-  }, [isUnlocked]);
-
-  useEffect(() => {
-    if (!isUnlocked) return;
-
-    // Once synced, downshift to a slow heartbeat instead of stopping: the
-    // header status chip keeps showing a live synced-at height.
-    if (syncIntervalRef.current) {
-      clearInterval(syncIntervalRef.current);
-      syncIntervalRef.current = null;
-    }
-    if (isBlockchainSynced) {
-      syncWalletData();
-    } else {
-      updateSyncProgress();
-    }
-    syncIntervalRef.current = setInterval(
-      () => {
-        updateSyncProgress();
-      },
-      isBlockchainSynced ? 60_000 : 5_000
-    );
-  }, [isBlockchainSynced, isUnlocked]);
+  }, [setProgress]);
 
   return null;
 }
-
-export { SyncWallet };

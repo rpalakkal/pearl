@@ -169,13 +169,22 @@ test('rename and remove move both passphrase and mnemonic entries', async () => 
   assert.equal(appLock.hasWalletMnemonic('new-name'), false);
 });
 
-test('resetVault deletes the vault and returns to uninitialized', async () => {
+test('reset archives the encrypted vault and returns to uninitialized', async () => {
   await appLock.setup('correct horse battery');
   appLock.storeWalletPassphrase('w', 'p');
   assert.ok(fs.existsSync(vaultFile()));
 
-  appLock.resetVault();
+  const original = fs.readFileSync(vaultFile());
+  const backup = fs.readFileSync(`${vaultFile()}.bak`);
+  appLock.archiveVaultForReset();
   assert.equal(appLock.getStatus(), 'uninitialized');
   assert.equal(fs.existsSync(vaultFile()), false);
   assert.equal(fs.existsSync(`${vaultFile()}.bak`), false);
+  const parent = path.dirname(vaultFile());
+  const archive = fs.readdirSync(parent).find(entry => entry.startsWith('vault-archive-'));
+  assert.ok(archive);
+  assert.deepEqual(fs.readFileSync(path.join(parent, archive, 'vault.json')), original);
+  assert.deepEqual(fs.readFileSync(path.join(parent, archive, 'vault.json.bak')), backup);
+  await appLock.setup('new hardware app password');
+  assert.deepEqual(fs.readFileSync(path.join(parent, archive, 'vault.json')), original);
 });

@@ -1,24 +1,21 @@
-import {useNavigate} from 'react-router-dom';
-import ReceiveTransaction from '../ReceiveTransaction';
+import {Navigate, useNavigate} from 'react-router-dom';
 import SendHeader from '../send-transaction/SendHeader';
 import {ReceivePanel} from '../hardware-wallet/ReceivePanel';
 import {useHardwareAccount} from '../../hooks/hardware/useHardwareAccount';
 import {useActiveAccount} from '../../store/accountsStore';
 import type {WalletAccount} from '../../lib/accounts';
 
-// The /receive route: a fresh software address, or the hardware account's
-// fixed address with verify-on-device.
 export default function UnifiedReceive() {
   const active = useActiveAccount();
 
-  if (active?.kind === 'hardware') {
+  if (active) {
     return <HardwareReceivePage key={active.id} account={active} />;
   }
 
-  return <ReceiveTransaction />;
+  return <Navigate to="/wallet" replace />;
 }
 
-function HardwareReceivePage({account}: {account: WalletAccount & {kind: 'hardware'}}) {
+function HardwareReceivePage({account}: {account: WalletAccount}) {
   const navigate = useNavigate();
   const hardware = useHardwareAccount(account);
 

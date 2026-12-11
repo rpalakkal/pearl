@@ -109,17 +109,16 @@ test('assertPathContained and resolveWalletDataDir enforce strict containment in
   }
 });
 
-test('ManagerService rejects path traversal and symlinked wallet directories before touching disk', async () => {
+test('ManagerService refuses to start Oyster from a symlinked chain host directory', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pearl-mgr-sec-'));
   const baseDir = path.join(root, 'wallet-data');
   const outsideTarget = path.join(root, 'outside-target');
-  const sentinelFile = path.join(outsideTarget, 'sentinel.txt');
-  fs.mkdirSync(outsideTarget, { recursive: true });
-  fs.writeFileSync(sentinelFile, 'keep-me');
+  fs.mkdirSync(baseDir);
+  fs.mkdirSync(outsideTarget);
 
   let walletProcessConstructed = 0;
-  const { ManagerService } = loadSource({
-    './wallet-service/wallet-service.ts': { WalletService: class {} },
+  const {ManagerService} = loadSource({
+    './wallet-service/wallet-service.ts': {WalletService: class {}},
     './wallet-process.ts': {
       WalletProcess: class {
         constructor() {
@@ -127,58 +126,17 @@ test('ManagerService rejects path traversal and symlinked wallet directories bef
         }
       },
     },
-    '../config/network-config': {
-      getCurrentNetworkConfig: () => ({ name: 'mainnet', rpcPort: 8335, dataSubdir: 'mainnet' }),
-      getCurrentNetwork: () => 'mainnet',
-      setCurrentNetwork: () => {},
-      getAllNetworks: () => ['mainnet', 'testnet'],
-    },
-    '../config/network-settings': {
-      saveSelectedNetwork: () => {},
-    },
-    '../config/peer-settings': {
-      getCustomPeer: () => null,
-      getPeerSettings: () => ({}),
-      setCustomPeer: () => {},
-      resetToDefaultPeer: () => {},
-    },
+    '../config/app-lock': {getStatus: () => 'unlocked'},
   })('src/main/services/manager-service.ts');
 
   try {
+    fs.symlinkSync(outsideTarget, path.join(baseDir, '.chain-host'));
     const manager = new ManagerService(baseDir);
-
-    const attacks = ['..', '.', ' .. ', '..:..:outside-target', '../outside-target', '..\\outside-target', 'CON'];
-    for (const attack of attacks) {
-      await assert.rejects(() => manager.create({ name: attack, password: 'secret' }), /Invalid wallet name/i);
-      await assert.rejects(
-        () => manager.import({ name: attack, seed: 'a '.repeat(12).trim(), password: 'secret' }),
-        /Invalid wallet name/i
-      );
-      await assert.rejects(() => manager.selectWallet(attack), /Invalid wallet name/i);
-    }
-
-    // Pre-planted symlink inside baseDir pointing outside must be rejected and ignored.
-    const symlinkPath = path.join(baseDir, 'linked-wallet');
-    fs.symlinkSync(outsideTarget, symlinkPath);
-    fs.mkdirSync(path.join(outsideTarget, 'mainnet'), { recursive: true });
-    fs.writeFileSync(path.join(outsideTarget, 'mainnet', 'wallet.db'), 'fake');
-
-    await assert.rejects(() => manager.create({ name: 'linked-wallet', password: 'secret' }), /symbolic link/i);
-    await assert.rejects(() => manager.selectWallet('linked-wallet'), /symbolic link/i);
-
-    // Valid wallet is discovered via disk entry.name; symlinked directory is excluded.
-    const validWalletDb = path.join(baseDir, 'My Wallet', 'mainnet', 'wallet.db');
-    fs.mkdirSync(path.dirname(validWalletDb), { recursive: true });
-    fs.writeFileSync(validWalletDb, 'db-bytes');
-
-    const { walletNames, defaultWallet } = await manager.getExistingWallets();
-    assert.deepEqual(walletNames, ['My Wallet']);
-    assert.equal(defaultWallet, 'My Wallet');
-
+    await assert.rejects(() => manager.ensureChainHost(), /symbolic link/i);
     assert.equal(walletProcessConstructed, 0);
-    assert.equal(fs.readFileSync(sentinelFile, 'utf8'), 'keep-me');
+    assert.deepEqual(fs.readdirSync(outsideTarget), []);
   } finally {
-    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(root, {recursive: true, force: true});
   }
 });
 
@@ -221,7 +179,7 @@ test('WalletProcess refuses rmSync/unlinkSync/write outside baseWalletDir', asyn
     wp.getBinaryPath = () => '/fake/oyster';
     wp.killExistingWalletProcesses = async () => {};
 
-    const createRes = await wp.createWalletAndGetSeed('pass');
+    const createRes = await wp.createChainHostWallet('pass');
     assert.equal(createRes.success, false);
     assert.match(createRes.error, /escapes/i);
 

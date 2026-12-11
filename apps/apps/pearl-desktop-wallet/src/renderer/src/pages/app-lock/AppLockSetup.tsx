@@ -4,12 +4,10 @@ import {AlertCircle, CheckCircle2, Loader2, ShieldCheck, XCircle} from 'lucide-r
 import {Button} from '@/components/ui/button';
 import {getErrorMessage} from '@/lib/utils';
 import {PasswordInput} from '../../components/PasswordInput';
-import PasswordStrength from '../create-wallet/PasswordStrength';
+import PasswordStrength from './PasswordStrength';
 
 /**
- * First-run (or migration) screen that creates the app-wide password. One
- * password gates the whole app; software wallet passphrases live in the
- * encrypted vault behind it.
+ * First-run screen for the local app password.
  */
 export default function AppLockSetup() {
   const navigate = useNavigate();
@@ -66,8 +64,7 @@ export default function AppLockSetup() {
           </div>
           <h1 className="mb-2 text-3xl font-bold text-gray-900">Create App Password</h1>
           <p className="text-gray-600">
-            One password protects the whole app — your wallets, contacts, and settings. You will
-            enter it every time you open Pearl Wallet.
+            Unlock Pearl Wallet to access your remembered hardware accounts and contacts.
           </p>
         </div>
 

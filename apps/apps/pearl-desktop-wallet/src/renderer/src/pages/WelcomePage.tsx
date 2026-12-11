@@ -4,20 +4,7 @@ import {Link, useNavigate} from 'react-router-dom';
 import {useEffect, useState} from 'react';
 import {NetworkSelector} from '../components/NetworkSelector';
 import {SettingsButton} from '../components/SettingsButton';
-import {listStoredHardwareAccounts} from '../lib/hardwareWalletStorage';
-import {normalizePearlNetwork} from '../lib/hardwareWallet';
 import {Logo, LogoSmall} from '@pearl/ui';
-
-function hasStoredHardwareAccounts(): boolean {
-  for (const network of ['mainnet', 'testnet'] as const) {
-    for (const vendor of ['ledger', 'trezor'] as const) {
-      if (listStoredHardwareAccounts(normalizePearlNetwork(network), vendor).length > 0) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
 
 const features = [
   {
@@ -40,19 +27,9 @@ const features = [
 export default function WelcomePage() {
   const navigate = useNavigate();
   const [isCheckingWallet, setIsCheckingWallet] = useState(true);
-  const [existingWalletName, setExistingWalletName] = useState<string | null>(null);
 
   useEffect(() => {
-    // Allow onboarding flows to show the welcome screen without the boot
-    // redirect (e.g. adding a wallet while already unlocked).
-    const urlParams = new URLSearchParams(window.location.hash.split('?')[1]);
-    const skipCheck = urlParams.get('skipCheck');
-
-    if (skipCheck === 'true') {
-      setIsCheckingWallet(false);
-    } else {
-      boot();
-    }
+    void boot();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -61,34 +38,8 @@ export default function WelcomePage() {
     try {
       const status = await window.appBridge.appLock.getStatus();
 
-      if (status === 'locked') {
+      if (status !== 'uninitialized') {
         navigate('/unlock', {replace: true});
-        return;
-      }
-
-      const result = await window.appBridge.manager.getExistingWallets();
-      const hasSoftwareWallets = result.walletNames.length > 0;
-      const hasHardwareAccounts = hasStoredHardwareAccounts();
-
-      if (status === 'uninitialized') {
-        if (hasSoftwareWallets || hasHardwareAccounts) {
-          // Migration: existing accounts predate the app password.
-          setExistingWalletName(result.defaultWallet ?? result.walletNames[0] ?? null);
-          navigate('/setup', {replace: true});
-          return;
-        }
-        // First run: show the welcome CTAs.
-        return;
-      }
-
-      // Unlocked (e.g. renderer reload): resume into the app.
-      if (hasSoftwareWallets) {
-        navigate('/unlock', {replace: true}); // auto-activates without prompting
-        return;
-      }
-      if (hasHardwareAccounts) {
-        navigate('/wallet', {replace: true});
-        return;
       }
     } catch (error) {
       console.error('[WelcomePage] Boot check failed:', error);
@@ -105,12 +56,7 @@ export default function WelcomePage() {
         </div>
         <h1 className="mb-4 text-2xl font-bold">Pearl Wallet</h1>
         <div className="border-brand-green mb-4 h-8 w-8 animate-spin rounded-full border-2 border-t-transparent" />
-        <p className="text-gray-600">
-          {existingWalletName ? 'Starting wallet service...' : 'Checking for existing wallet...'}
-        </p>
-        {existingWalletName && (
-          <p className="text-brand-green mt-2 text-sm">Found wallet: {existingWalletName}</p>
-        )}
+        <p className="text-gray-600">Checking app lock…</p>
       </div>
     );
   }
@@ -145,22 +91,6 @@ export default function WelcomePage() {
 
       <div className="w-full max-w-xs space-y-3">
         <Button asChild size="lg" className="w-full">
-          <Link to="/onboarding/create">Create A New Wallet</Link>
-        </Button>
-        <Button
-          asChild
-          variant="outline"
-          size="lg"
-          className="w-full hover:bg-gray-100 hover:text-gray-900"
-        >
-          <Link to="/import-account">Restore Wallet From A Recovery Phrase</Link>
-        </Button>
-        <Button
-          asChild
-          variant="outline"
-          size="lg"
-          className="w-full hover:bg-gray-100 hover:text-gray-900"
-        >
           <Link to="/onboarding/connect-hardware">
             <Usb className="h-4 w-4" />
             Connect Hardware Wallet

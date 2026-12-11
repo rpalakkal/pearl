@@ -9,7 +9,6 @@ import {
   persistActiveAccountId,
   readPersistedActiveAccountId,
   resolveActiveAccount,
-  softwareAccountId,
 } from './accounts.ts';
 import {account as ledgerFixture, mainnetAddress, trezorAccount} from './hardwareWalletTestFixtures.ts';
 import {
@@ -43,25 +42,19 @@ function makeFakeStorage(): HardwareWalletAccountStorage & {
 }
 
 test('account ids are stable and self-describing', () => {
-  assert.equal(softwareAccountId('main'), 'software:main');
   assert.equal(hardwareAccountId(ledgerFixture), `hardware:mainnet:ledger:${mainnetAddress}`);
 });
 
-test('buildAccountList merges software and hardware accounts', () => {
-  const accounts = buildAccountList(['a', 'b'], [ledgerFixture, trezorAccount]);
+test('buildAccountList gives remembered hardware accounts their stable ids', () => {
+  const accounts = buildAccountList([ledgerFixture, trezorAccount]);
   assert.deepEqual(
     accounts.map(a => a.id),
     [
-      'software:a',
-      'software:b',
       `hardware:mainnet:ledger:${mainnetAddress}`,
       `hardware:mainnet:trezor:${mainnetAddress}`,
     ]
   );
-  assert.equal(accounts[2].kind, 'hardware');
-  if (accounts[2].kind === 'hardware') {
-    assert.equal(accounts[2].address, ledgerFixture.address);
-  }
+  assert.equal(accounts[0].address, ledgerFixture.address);
 });
 
 test('enumerateHardwareAccounts reads both vendors from storage', () => {
@@ -77,37 +70,34 @@ test('enumerateHardwareAccounts reads both vendors from storage', () => {
   assert.equal(enumerateHardwareAccounts('testnet', storage).length, 0);
 });
 
-test('resolveActiveAccount prefers persisted, then software, then hardware', () => {
-  const accounts = buildAccountList(['w1'], [ledgerFixture]);
+test('account selection falls back to hardware when an old software id was saved', () => {
+  const accounts = buildAccountList([ledgerFixture, trezorAccount]);
   const ledgerId = hardwareAccountId(ledgerFixture);
+  const trezorId = hardwareAccountId(trezorAccount);
 
-  assert.equal(resolveActiveAccount(accounts, ledgerId)?.id, ledgerId);
-  assert.equal(resolveActiveAccount(accounts, 'software:gone')?.id, 'software:w1');
-  assert.equal(resolveActiveAccount(accounts, null)?.id, 'software:w1');
-
-  const hardwareOnly = buildAccountList([], [ledgerFixture]);
-  assert.equal(resolveActiveAccount(hardwareOnly, null)?.id, ledgerId);
-  assert.equal(resolveActiveAccount([], null), null);
+  assert.equal(resolveActiveAccount(accounts, trezorId)?.id, trezorId);
+  assert.equal(resolveActiveAccount(accounts, 'software:previous-wallet')?.id, ledgerId);
+  assert.equal(resolveActiveAccount(accounts.slice(1), ledgerId)?.id, trezorId);
+  assert.equal(resolveActiveAccount([], ledgerId), null);
 });
 
 test('active account persistence is scoped per network', () => {
   const storage = makeFakeStorage();
-  persistActiveAccountId('mainnet', 'software:w1', storage);
+  persistActiveAccountId('mainnet', hardwareAccountId(ledgerFixture), storage);
   persistActiveAccountId('testnet', 'hardware:testnet:ledger:0', storage);
 
-  assert.equal(readPersistedActiveAccountId('mainnet', storage), 'software:w1');
+  assert.equal(readPersistedActiveAccountId('mainnet', storage), hardwareAccountId(ledgerFixture));
   assert.equal(readPersistedActiveAccountId('testnet', storage), 'hardware:testnet:ledger:0');
   assert.equal(activeAccountStorageKey('mainnet'), 'pearl.activeAccount.v1.mainnet');
 });
 
-test('accountDisplayName labels both kinds and prefers user-given labels', () => {
-  const [software, hardware] = buildAccountList(['main'], [ledgerFixture]);
-  assert.equal(accountDisplayName(software), 'main');
+test('accountDisplayName prefers a user-given label', () => {
+  const [hardware] = buildAccountList([ledgerFixture]);
   assert.equal(accountDisplayName(hardware), 'Ledger #0');
 
-  const [named] = buildAccountList([], [{...ledgerFixture, label: 'Cold Ledger'}]);
+  const [named] = buildAccountList([{...ledgerFixture, label: 'Cold Ledger'}]);
   assert.equal(accountDisplayName(named), 'Cold Ledger');
-  const [blankLabel] = buildAccountList([], [{...ledgerFixture, label: '   '}]);
+  const [blankLabel] = buildAccountList([{...ledgerFixture, label: '   '}]);
   assert.equal(accountDisplayName(blankLabel), 'Ledger #0');
 });
 

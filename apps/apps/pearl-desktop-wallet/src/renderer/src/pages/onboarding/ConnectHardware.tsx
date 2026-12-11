@@ -101,7 +101,7 @@ export default function ConnectHardware() {
       logHardwareWalletEvent('connect:success', hardwareAccountLogContext(account));
 
       await refreshAccounts();
-      await setActiveAccount(hardwareAccountId(account));
+      setActiveAccount(hardwareAccountId(account));
       navigate('/wallet');
     } catch (err) {
       console.error('Failed to connect hardware wallet:', err);
@@ -265,8 +265,7 @@ export default function ConnectHardware() {
           </Button>
 
           <div className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800">
-            Hardware wallet funds are shown separately from software wallet balances. The device
-            may display the equivalent Bitcoin-format address during confirmation.
+            Your device may display the equivalent Bitcoin-format address during confirmation.
           </div>
         </div>
       </div>

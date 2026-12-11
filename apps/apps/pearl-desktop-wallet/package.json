@@ -22,7 +22,7 @@
     "logs": "tail -f ~/Library/Logs/@pearl/pearl-desktop-wallet/main.log",
     "logs:open": "open ~/Library/Logs/@pearl/pearl-desktop-wallet/",
     "typecheck": "tsc --noEmit",
-    "test:hardware": "pnpm run typecheck && node --experimental-strip-types --test src/renderer/src/lib/hardwareWallet.test.ts src/renderer/src/lib/hardwareWalletTransactions.test.ts src/renderer/src/lib/hardwareWalletEnvironment.test.ts src/main/clients/blockbook-client.test.ts src/renderer/src/lib/sendGate.test.ts src/renderer/src/pages/hardware-wallet/sendWorkflow.test.ts src/renderer/src/pages/hardware-wallet/useHardwareSendFormState.test.ts src/main/config/send-history-model.test.ts src/main/config/contact-validation.test.ts src/main/config/app-lock.test.ts src/main/config/peer-settings.test.ts src/main/services/wallet-process-args.test.ts src/renderer/src/lib/accounts.test.ts src/renderer/src/lib/softwareSendEstimate.test.ts src/renderer/src/components/activity/activityGroups.test.ts src/renderer/src/lib/incomingTxDiff.test.ts"
+    "test:hardware": "pnpm run typecheck && node --experimental-strip-types --test src/renderer/src/lib/hardwareWallet.test.ts src/renderer/src/lib/hardwareWalletTransactions.test.ts src/renderer/src/lib/hardwareWalletEnvironment.test.ts src/main/clients/blockbook-client.test.ts src/renderer/src/lib/sendGate.test.ts src/renderer/src/pages/hardware-wallet/sendWorkflow.test.ts src/renderer/src/pages/hardware-wallet/useHardwareSendFormState.test.ts src/main/config/send-history-model.test.ts src/main/config/contact-validation.test.ts src/main/config/app-lock.test.ts src/main/config/peer-settings.test.ts src/main/services/wallet-process-args.test.ts src/renderer/src/lib/accounts.test.ts src/renderer/src/components/activity/activityGroups.test.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.10",
@@ -60,7 +60,6 @@
     "@radix-ui/react-toggle": "^1.2.1",
     "@radix-ui/react-toggle-group": "^1.2.1",
     "@radix-ui/react-tooltip": "^1.4.1",
-    "@tanstack/react-form": "^1.33.6",
     "@trezor/connect-web": "^9.7.4",
     "@zxcvbn-ts/core": "^4.3.0",
     "@zxcvbn-ts/language-common": "^4.2.0",
@@ -68,7 +67,6 @@
     "axios": "^1.22.0",
     "bech32": "^2.0.0",
     "bip32": "5.0.1",
-    "bip39": "^3.1.2",
     "bitcoinjs-lib": "^6.1.7",
     "buffer": "^6.0.3",
     "check-password-strength": "^3.0.0",

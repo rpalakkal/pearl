@@ -1,4 +1,3 @@
-import type {ReactNode} from 'react';
 import {ArrowDownLeft, ArrowUpRight, ExternalLink, UserRoundPlus} from 'lucide-react';
 import {CopyButton} from '@/components/ui/copy-button';
 import {KnownAddressBadge} from '../contact-book/AddressBookControl';
@@ -6,11 +5,6 @@ import {explorerTxUrl} from '../../lib/explorer';
 import type {KnownAddress} from '../contact-book/useAddressBook';
 import type {Transaction} from '../../../../types/transaction';
 import type {AppNetwork} from '../../../../types/app-bridge';
-
-// Whether tx.address is the other party or one of our own addresses:
-// hardware/indexer rows always carry the counterparty; software rows carry
-// the counterparty only for sends (received rows hold our receiving address).
-export type ActivityAddressRole = 'counterparty' | 'own';
 
 const formatTimeAgo = (timestamp: number): string => {
   const diff = Math.max(0, Date.now() - timestamp);
@@ -43,21 +37,16 @@ const truncateAddress = (address: string): string => {
 export function ActivityRow({
   tx,
   network,
-  addressRole,
   resolved,
   onAddContact,
-  actions,
 }: {
   tx: Transaction;
   network: AppNetwork;
-  addressRole: ActivityAddressRole;
   resolved: KnownAddress | null;
   onAddContact: (address: string) => void;
-  actions?: ReactNode;
 }) {
   const isPending = tx.confirmations === 0;
-  const addressLabel =
-    addressRole === 'own' ? 'Received at' : tx.type === 'received' ? 'From' : 'To';
+  const addressLabel = tx.type === 'received' ? 'From' : 'To';
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition-all hover:shadow-md">
@@ -97,7 +86,7 @@ export function ActivityRow({
                 />
                 {resolved ? (
                   <KnownAddressBadge entry={resolved} />
-                ) : addressRole === 'counterparty' ? (
+                ) : (
                   <button
                     type="button"
                     onClick={() => onAddContact(tx.address)}
@@ -107,7 +96,7 @@ export function ActivityRow({
                     <UserRoundPlus className="h-3 w-3" />
                     Save
                   </button>
-                ) : null}
+                )}
               </div>
             )}
             <div className="mt-1 flex items-center gap-2">
@@ -145,9 +134,6 @@ export function ActivityRow({
           {tx.fee > 0 && <div className="text-xs text-gray-500">Fee: {tx.fee.toFixed(8)} PRL</div>}
         </div>
       </div>
-      {actions && (
-        <div className="mt-3 flex justify-end gap-2 border-t border-gray-100 pt-3">{actions}</div>
-      )}
     </div>
   );
 }
