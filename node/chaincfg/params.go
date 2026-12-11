@@ -280,6 +280,14 @@ type Params struct {
 	// Must not activate before MoEForkHeight: V3 supersedes V2.
 	SaltedSeedForkHeight int32
 
+	// Fp8ForkHeight is the block height at which the FP8 hardfork
+	// activates: at and after it blocks must carry a V4 certificate
+	// (wire.CertificateVersionV4). A value of 0 disables the fork.
+	//
+	// Must not activate before SaltedSeedForkHeight when that fork is
+	// scheduled (V4 supersedes V3), or before MoEForkHeight otherwise.
+	Fp8ForkHeight int32
+
 	// Mempool parameters
 	RelayNonStdTxs bool
 
@@ -323,11 +331,20 @@ func (p *Params) IsSaltedSeedForkActive(height int32) bool {
 	return p.SaltedSeedForkHeight != 0 && height >= p.SaltedSeedForkHeight
 }
 
+// IsFp8ForkActive reports whether the FP8 hardfork is active at the
+// given block height. The fork is disabled when Fp8ForkHeight is 0.
+func (p *Params) IsFp8ForkActive(height int32) bool {
+	return p.Fp8ForkHeight != 0 && height >= p.Fp8ForkHeight
+}
+
 // RequiredCertVersion returns the block certificate version that a block at the
-// given height must use under the strict hardfork cutovers: V3 at and after the
-// salted noise-seed fork, V2 at and after the MoE fork, V1 before both (and
-// always, when the forks are disabled).
+// given height must use under the strict hardfork cutovers: V4 at and after the
+// FP8 fork, V3 at and after the salted noise-seed fork, V2 at and after the MoE
+// fork, V1 before those (and always, when the forks are disabled).
 func (p *Params) RequiredCertVersion(height int32) wire.CertificateVersion {
+	if p.IsFp8ForkActive(height) {
+		return wire.CertificateVersionV4
+	}
 	if p.IsSaltedSeedForkActive(height) {
 		return wire.CertificateVersionV3
 	}
@@ -343,9 +360,9 @@ var MainNetParams = Params{
 	Net:         wire.MainNet,
 	DefaultPort: "44108",
 	DNSSeeds: []DNSSeed{
-		{"seeder1.pearlresearch.ai", false},
-		{"seeder2.pearlresearch.ai", false},
-		{"seeder3.pearlresearch.ai", false},
+		{"reef.seeder.pearlnetwork.net", false},
+		{"tide.seeder.pearlnetwork.net", false},
+		{"stream.seeder.pearlnetwork.net", false},
 	},
 
 	// Chain parameters
@@ -370,6 +387,11 @@ var MainNetParams = Params{
 
 	SaltedSeedForkHeight: 99000,
 
+	// The FP8 (V4) hardfork is not scheduled on mainnet: Fp8ForkHeight is unset.
+	//
+	// TODO: When Fp8ForkHeight is set here, increase wire.ProtocolVersion in the same release. Once that height has
+	// passed, raise peer.MinAcceptableProtocolVersion to that version.
+
 	// Checkpoints ordered from oldest to newest, one per 10000 blocks.
 	// Add the next multiple once it is at least CheckpointConfirmations
 	// deep; denser checkpoints cap how much headers-first sync progress a
@@ -384,6 +406,9 @@ var MainNetParams = Params{
 		{70000, newHashFromStr("281a3469d55226bb9e1b3ccee06eeb923177817b4cdead75131074b171b215c1")},
 		{80000, newHashFromStr("69d40caca39b3c04ee55589d13cd1c5c546a3eb8712a3367840c5f67ab707cfc")},
 		{90000, newHashFromStr("0738b30bb353820a4f97331d805d134de4321a5fc5c8b2955988e7291a0c8562")},
+		{100000, newHashFromStr("ca8d5f604a9021e538f31472d9a9641c7bc46a6b8d591748e2869429571edbfb")},
+		{110000, newHashFromStr("c119b81da722428e61dcda4ec1d6a2a56e6e40acb29592d11081538ab3d50630")},
+		{120000, newHashFromStr("a5f57e441de1da43a27b4bee471c7a7bdd8e36664050385bf0a1b760d2a84b7d")},
 	},
 
 	// Consensus rule change deployments.
@@ -464,6 +489,9 @@ var RegressionNetParams = Params{
 
 	// Salted noise-seed (V3) fork active from genesis.
 	SaltedSeedForkHeight: 1,
+
+	// FP8 (V4) fork active from genesis; keep PowLimitBits easy enough for zkpow.MineV4 CPU generate.
+	Fp8ForkHeight: 1,
 
 	// Chain parameters
 	GenesisBlock:         &regTestGenesisBlock,
@@ -548,9 +576,9 @@ var TestNetParams = Params{
 	Net:         wire.TestNet,
 	DefaultPort: "44110",
 	DNSSeeds: []DNSSeed{
-		{"seeder1.internal.pearlresearch.ai", false},
-		{"seeder2.internal.pearlresearch.ai", false},
-		{"seeder3.internal.pearlresearch.ai", false},
+		{"reef.seeder.testnet.pearlnetwork.net", false},
+		{"tide.seeder.testnet.pearlnetwork.net", false},
+		{"stream.seeder.testnet.pearlnetwork.net", false},
 	},
 
 	// Chain parameters
@@ -571,9 +599,13 @@ var TestNetParams = Params{
 	// Dense-only softfork: MoE proofs are rejected from this height on.
 	DenseOnlyForkHeight: 28262,
 
-	RankPenaltyForkHeight: 36761,
+	// Blocks 36761-36762 carry pre-fork rank-64 certificates, so activation
+	// is set to the first height the existing chain satisfies.
+	RankPenaltyForkHeight: 36763,
 
 	SaltedSeedForkHeight: 38648,
+
+	Fp8ForkHeight: 67415,
 
 	// Checkpoints ordered from oldest to newest.
 	Checkpoints: nil,
@@ -644,9 +676,9 @@ var TestNet2Params = Params{
 	Net:         wire.TestNet2,
 	DefaultPort: "44112",
 	DNSSeeds: []DNSSeed{
-		{"seeder1.testnet.pearlresearch.ai", false},
-		{"seeder2.testnet.pearlresearch.ai", false},
-		{"seeder3.testnet.pearlresearch.ai", false},
+		{"reef.seeder.testnet2.pearlnetwork.net", false},
+		{"tide.seeder.testnet2.pearlnetwork.net", false},
+		{"stream.seeder.testnet2.pearlnetwork.net", false},
 	},
 
 	// Chain parameters
@@ -670,6 +702,8 @@ var TestNet2Params = Params{
 	RankPenaltyForkHeight: 80627,
 
 	SaltedSeedForkHeight: 83109,
+
+	Fp8ForkHeight: 150283,
 
 	// Checkpoints ordered from oldest to newest.
 	Checkpoints: nil,
@@ -753,6 +787,11 @@ var SimNetParams = Params{
 
 	// Salted noise-seed (V3) fork active from genesis.
 	SaltedSeedForkHeight: 1,
+
+	// FP8 (V4) fork active from genesis so local miner stacks see
+	// requiredcertversion=4. SimNet still skips proof verification
+	// (BFNoPoWCheck + dummy certs); use regtest to check a real V4 proof.
+	Fp8ForkHeight: 1,
 
 	// Chain parameters
 	GenesisBlock:         &simNetGenesisBlock,

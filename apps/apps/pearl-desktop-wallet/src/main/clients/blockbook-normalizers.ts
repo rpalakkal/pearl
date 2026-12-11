@@ -19,8 +19,8 @@ export interface BlockbookUtxo {
 export type BlockbookNetwork = 'mainnet' | 'testnet';
 
 const BlockbookBaseUrlMap: Record<BlockbookNetwork, string> = {
-  testnet: 'https://blockbook.testnet.pearlresearch.ai',
-  mainnet: 'https://blockbook.pearlresearch.ai',
+  testnet: 'https://blockbook.testnet2.pearlnetwork.net',
+  mainnet: 'https://blockbook.pearlnetwork.net',
 };
 
 const MAX_ADDRESS_LENGTH = 120;

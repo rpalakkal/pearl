@@ -30,7 +30,6 @@ interface WindowApi {
   showMessageBox: (options: MessageBoxOptions) => Promise<MessageBoxReturnValue>;
   showOpenDialog: (options: OpenDialogOptions) => Promise<OpenDialogReturnValue>;
   showSaveDialog: (options: SaveDialogOptions) => Promise<SaveDialogReturnValue>;
-  openExternal: (url: string) => void;
   relaunch: () => void;
 }
 
@@ -69,9 +68,17 @@ interface WalletApi {
 
   sendFromDefaultAccount: (toAddress: string, amount: number, feeRate: number) => Promise<string>;
 
+  // Never call without the user's explicit confirmation: a peer may already
+  // hold the transaction, so spending its freed inputs is a double spend.
+  removeTransaction: (txid: string) => Promise<string[]>;
+
+  rebroadcastTransaction: (txid: string) => Promise<string[]>;
+
   listAllTransactions: () => Promise<Transaction[]>;
 
   listTransactions: (count?: number, from?: number) => Promise<Transaction[]>;
+
+  listRecentTransactions: (count: number) => Promise<Transaction[]>;
 
   getBalance: (account?: string, minconf?: number) => Promise<number>;
 
@@ -237,6 +244,17 @@ interface AppLockApi {
   reset: () => Promise<void>;
 }
 
+interface WalletSendError {
+  code?: number;
+  message: string;
+}
+
+type WalletSendResult = {ok: true; txid: string} | {ok: false; error: WalletSendError};
+
+type WalletBridgeApi = Omit<WalletApi, 'sendFromDefaultAccount'> & {
+  sendFromDefaultAccount: (...args: Parameters<WalletApi['sendFromDefaultAccount']>) => Promise<WalletSendResult>;
+};
+
 interface ManagerApi {
   getWalletsStats: () => {name?: string};
 
@@ -344,7 +362,7 @@ interface SyncApi {
 
 interface AppBridge {
   window: Ipc<WindowApi>;
-  wallet: Ipc<WalletApi>;
+  wallet: Ipc<WalletBridgeApi>;
   hardwareWallet: Ipc<HardwareWalletApi>;
   contacts: Ipc<ContactsApi>;
   sendHistory: Ipc<SendHistoryApi>;
@@ -358,6 +376,9 @@ export type {
   AppBridge,
   WindowApi,
   WalletApi,
+  WalletBridgeApi,
+  WalletSendError,
+  WalletSendResult,
   WalletUnspentOutput,
   AddressBackfillStatus,
   HardwareWalletApi,

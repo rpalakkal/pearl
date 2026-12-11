@@ -335,7 +335,8 @@ var helpDescsEnUS = map[string]string{
 	"getblocktemplateresult-capabilities":               "List of server capabilities including 'proposal' to indicate support for block proposals",
 	"getblocktemplateresult-reject-reason":              "Reason the proposal was invalid as-is (only applies to proposal responses)",
 	"getblocktemplateresult-default_witness_commitment": "The witness commitment itself. Will be populated if the block has witness data",
-	"getblocktemplateresult-requiredcertversion":        "Certificate version a block built on this template must carry at its height under the hardfork cutovers (1 before the MoE fork, 2 at and after it, 3 at and after the salted-seed fork)",
+	"getblocktemplateresult-requiredcertversion":        "Certificate version a block built on this template must carry at its height under the hardfork cutovers (1 before the MoE fork, 2 at and after it, 3 at and after the salted-seed fork, 4 at and after the FP8 fork)",
+	"getblocktemplateresult-ancestorheaders":            "Hex-encoded 108-byte wire headers of up to four most recent ancestors, parent first; a v4 proof keys its ancestor header by one of them (v4 templates only)",
 
 	// GetBlockTemplateCmd help.
 	"getblocktemplate--synopsis": "Returns a JSON object with information necessary to construct a block to mine or accepts a proposal to validate.\n" +
@@ -597,7 +598,7 @@ var helpDescsEnUS = map[string]string{
 	"searchrawtransactions--condition0": "verbose=0",
 	"searchrawtransactions--condition1": "verbose=1",
 	"searchrawtransactions-skip":        "The number of leading transactions to leave out of the final response",
-	"searchrawtransactions-count":       "The maximum number of transactions to return",
+	"searchrawtransactions-count":       "The maximum number of transactions to return (must not exceed 10000)",
 	"searchrawtransactions-vinextra":    "Specify that extra data from previous output will be returned in vin",
 	"searchrawtransactions-reverse":     "Specifies that the transactions should be returned in reverse chronological order",
 	"searchrawtransactions-filteraddrs": "Address list.  Only inputs or outputs with matching address will be returned",

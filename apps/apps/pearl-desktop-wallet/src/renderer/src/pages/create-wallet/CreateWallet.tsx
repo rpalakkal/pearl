@@ -26,7 +26,7 @@ export default function CreateWallet() {
       // Clear wallet data immediately to prevent showing old wallet data during creation
       clearWalletData();
       const result = await window.appBridge.manager.create({
-        name: walletName,
+        name: walletName.trim(),
       });
 
       setGeneratedSeed(result.seed);

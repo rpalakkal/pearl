@@ -31,6 +31,10 @@ export default function SuccessBanner({
         <CheckCircle2 className="h-6 w-6 flex-shrink-0 text-green-600" />
         <span className="text-lg font-semibold text-green-900">{message}</span>
       </div>
+      <p className="mb-3 text-sm text-green-900">
+        If needed, open Activity and choose Rebroadcast on this payment. Creating another payment could pay the
+        recipient twice.
+      </p>
       <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-white p-3 shadow-sm">
         <div className="flex min-w-0 flex-col">
           <span className="mb-1 text-xs text-gray-600">Transaction ID</span>
@@ -42,7 +46,7 @@ export default function SuccessBanner({
         {explorerUrl && (
           <button
             type="button"
-            onClick={() => window.appBridge.window.openExternal(explorerUrl)}
+            onClick={() => window.open(explorerUrl, '_blank', 'noopener')}
             className="inline-flex items-center gap-1.5 rounded-lg border border-green-300 bg-white px-3 py-1.5 text-xs font-medium text-green-800 shadow-sm transition-colors hover:bg-green-100"
           >
             <ExternalLink className="h-3.5 w-3.5" />

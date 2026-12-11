@@ -195,7 +195,9 @@ export function createHash(algorithm: string): BrowserHash {
 }
 
 export function getRandomValues<T extends ArrayBufferView>(array: T): T {
-  return getWebCrypto().getRandomValues(array) as T;
+  // Web Crypto rejects views backed by SharedArrayBuffer.
+  getWebCrypto().getRandomValues(array as ArrayBufferView<ArrayBuffer>);
+  return array;
 }
 
 export function randomBytes(size: number): AnyBuffer;

@@ -1,5 +1,7 @@
 import {ArrowLeft, RefreshCw, Search} from 'lucide-react';
 import {Transaction} from '../../../types/transaction';
+import {getErrorMessage} from '../lib/utils';
+import {useWalletStore} from '../store/walletStore';
 import {usePagination} from '../hooks/usePagination';
 import {useHardwareActivity} from '../hooks/hardware/useHardwareActivity';
 import {useAccountsStore, useActiveAccount} from '../store/accountsStore';
@@ -32,10 +34,47 @@ export default function ActivityPage({onBack}: ActivityPageProps) {
   const hardware = useHardwareActivity(isHardware ? active : null);
   const {activities, loading, hasMore, loadMore} = isHardware ? hardware : software;
   const {resolveAddress} = useAddressBook();
+  const syncWalletData = useWalletStore(state => state.syncWalletData);
 
   const [filter, setFilter] = useState<ActivityFilter>('all');
   const [query, setQuery] = useState('');
   const [addContactAddress, setAddContactAddress] = useState<string | null>(null);
+  const [pendingAction, setPendingAction] = useState(false);
+
+  async function managePending(txid: string, action: 'remove' | 'rebroadcast') {
+    setPendingAction(true);
+    try {
+      if (action === 'remove') {
+        const {response} = await window.appBridge.window.showMessageBox({
+          type: 'warning',
+          title: 'Remove pending transaction',
+          message: 'Remove this transaction from the wallet?',
+          detail: 'Its inputs become spendable again and any pending transactions spending from it are removed. A peer that already has this transaction can still confirm it.',
+          buttons: ['Cancel', 'Remove'],
+          defaultId: 0,
+          cancelId: 0,
+        });
+        if (response !== 1) return;
+        await window.appBridge.wallet.removeTransaction(txid);
+      } else {
+        await window.appBridge.wallet.rebroadcastTransaction(txid);
+        await window.appBridge.window.showMessageBox({
+          type: 'info',
+          message: 'A peer requested the transaction.',
+        });
+      }
+    } catch (error) {
+      await window.appBridge.window.showMessageBox({
+        type: 'error',
+        title: action === 'remove' ? 'Remove failed' : 'Rebroadcast failed',
+        message: getErrorMessage(error),
+      });
+    } finally {
+      software.refresh();
+      void syncWalletData();
+      setPendingAction(false);
+    }
+  }
 
   const isFiltered = filter !== 'all' || query.trim() !== '';
   const filtered = useMemo(
@@ -80,7 +119,12 @@ export default function ActivityPage({onBack}: ActivityPageProps) {
   return (
     <div className="flex h-screen w-full flex-col bg-transparent">
       {/* Header */}
-      <div className="flex flex-shrink-0 items-center gap-4 border-b border-gray-200 bg-white/80 p-6 shadow-sm backdrop-blur-sm">
+      <div
+        className={
+          'flex flex-shrink-0 items-center gap-4 border-b border-gray-200 bg-white/80 p-6 ' +
+          'shadow-sm backdrop-blur-sm'
+        }
+      >
         <button onClick={onBack} className="rounded-lg p-2 transition-colors hover:bg-gray-100">
           <ArrowLeft className="h-5 w-5 text-gray-700" />
         </button>
@@ -184,6 +228,20 @@ export default function ActivityPage({onBack}: ActivityPageProps) {
                             : null
                         }
                         onAddContact={setAddContactAddress}
+                        actions={
+                          !isHardware && tx.type === 'sent' && tx.confirmations === 0 && (
+                            <>
+                              <Button variant="outline" size="sm" disabled={pendingAction}
+                                onClick={() => void managePending(tx.txid, 'rebroadcast')}>
+                                Rebroadcast
+                              </Button>
+                              <Button variant="outline" size="sm" disabled={pendingAction}
+                                onClick={() => void managePending(tx.txid, 'remove')}>
+                                Remove
+                              </Button>
+                            </>
+                          )
+                        }
                       />
                     ))}
                   </div>

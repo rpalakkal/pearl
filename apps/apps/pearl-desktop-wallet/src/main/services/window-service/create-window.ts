@@ -4,9 +4,14 @@ import {is} from '@electron-toolkit/utils';
 import {isTrezorConnectUrl} from './hardware-wallet-permissions';
 import {configureHardwareWalletPermissions} from './hardware-wallet-session.ts';
 
+import {isAllowedExternalUrl, isAllowedNavigationUrl} from '../../utils/external-url';
+
 const hardwareWalletRendererLogPrefix = '[HardwareWallet]';
 
 function createMainWindow(): BrowserWindow {
+  const htmlPath = join(__dirname, '../renderer/index.html');
+  const devRendererUrl = process.env['ELECTRON_RENDERER_URL'];
+
   const mainWindow = new BrowserWindow({
     width: 1000,
     height: 900,
@@ -18,10 +23,12 @@ function createMainWindow(): BrowserWindow {
     show: false,
     autoHideMenuBar: true,
     webPreferences: {
-      preload: join(__dirname, '../preload/index.mjs'),
-      sandbox: false,
+      // Sandboxed preload scripts must be CommonJS; electron.vite.config.ts emits index.cjs.
+      preload: join(__dirname, '../preload/index.cjs'),
+      sandbox: true,
       nodeIntegration: false,
       contextIsolation: true,
+      devTools: is.dev,
     },
     useContentSize: false,
   });
@@ -62,9 +69,31 @@ function createMainWindow(): BrowserWindow {
       };
     }
 
-    shell.openExternal(details.url);
-    return {action: 'deny'};
+    if (isAllowedExternalUrl(details.url)) {
+      void shell.openExternal(details.url).catch(error => {
+        console.error('[Main] Failed to open external URL:', error);
+      });
+    } else {
+      console.warn('[Main] Blocked opening disallowed external URL');
+    }
+    return { action: 'deny' };
   });
+
+  const guardNavigation = (event: { preventDefault: () => void }, url: string) => {
+    if (
+      !isAllowedNavigationUrl(url, {
+        isDev: is.dev,
+        devRendererUrl,
+        prodRendererHtmlPath: htmlPath,
+      })
+    ) {
+      console.warn('[Main] Blocked unexpected renderer navigation');
+      event.preventDefault();
+    }
+  };
+
+  mainWindow.webContents.on('will-navigate', guardNavigation);
+  mainWindow.webContents.on('will-redirect', guardNavigation);
 
   mainWindow.webContents.on('did-create-window', (childWindow, details) => {
     if (!isTrezorConnectUrl(details.url)) {
@@ -121,10 +150,9 @@ function createMainWindow(): BrowserWindow {
     console.info(formattedMessage);
   });
 
-  if (is.dev && process.env['ELECTRON_RENDERER_URL']) {
-    mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
+  if (is.dev && devRendererUrl) {
+    mainWindow.loadURL(devRendererUrl);
   } else {
-    const htmlPath = join(__dirname, '../renderer/index.html');
     mainWindow.loadFile(htmlPath);
   }
 

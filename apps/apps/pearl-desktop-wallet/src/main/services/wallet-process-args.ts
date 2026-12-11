@@ -1,7 +1,5 @@
 interface WalletProcessArgsConfig {
   dataDir: string;
-  rpcUser: string;
-  rpcPassword: string;
   peerAddress?: string;
   peerPort?: number;
 }
@@ -13,13 +11,13 @@ interface WalletProcessNetworkConfig {
 
 export function buildWalletArgs(
   config: WalletProcessArgsConfig,
-  networkConfig: WalletProcessNetworkConfig
+  networkConfig: WalletProcessNetworkConfig,
+  configFilePath: string
 ): string[] {
   const args = [
     '--usespv',
     `--appdata=${config.dataDir}`,
-    `--username=${config.rpcUser}`,
-    `--password=${config.rpcPassword}`,
+    `--configfile=${configFilePath}`,
     `--rpclisten=127.0.0.1:${networkConfig.rpcPort}`,
     '--noservertls',
   ];

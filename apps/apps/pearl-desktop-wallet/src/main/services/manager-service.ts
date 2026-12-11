@@ -7,7 +7,7 @@ import dns from 'dns';
 import {ManagerApi} from '../../types/app-bridge.ts';
 import {WalletService} from './wallet-service/wallet-service.ts';
 import {WalletProcess} from './wallet-process.ts';
-import {displayToFs, fsToDisplay} from '../../utils/filename-utils.ts';
+import {displayToFs, fsToDisplay, isValidFilename} from '../../utils/filename-utils.ts';
 import {
   getCurrentNetworkConfig,
   getCurrentNetwork,
@@ -23,6 +23,9 @@ import {
 } from '../config/peer-settings';
 import * as appLock from '../config/app-lock';
 import {randomBytes} from 'crypto';
+import { ensureDataDir, removeStaleSetupFiles } from './setup-file.ts';
+import { assertPathContained, resolveWalletDataDir } from './wallet-paths.ts';
+import { saveSelectedNetwork } from '../config/network-settings';
 
 let sessionRpcCreds: {rpcUser: string; rpcPassword: string} | null = null;
 function getSessionRpcCreds() {
@@ -49,10 +52,6 @@ const baseWalletDir = path.join(os.homedir(), '.pearl-wallet', 'wallet-data');
 // leftover-dir handling would otherwise delete its wallet.db.
 const CHAIN_HOST_NAME = '.chain-host';
 
-function isReservedWalletName(name: string): boolean {
-  return displayToFs(name) === CHAIN_HOST_NAME;
-}
-
 // Chain-level SPV state files that are wallet-independent and safe to copy
 // between wallet data dirs (same set the create/import flow preserves).
 const CHAIN_STATE_FILES = [
@@ -75,6 +74,9 @@ function getBaseConfig() {
   };
 }
 
+// Keep walletlock short so a stale syncPhase entering block recovery cannot freeze the Lock UI for the 60s RPC default.
+const LOCK_RPC_TIMEOUT_MS = 5_000;
+
 class ManagerService implements ManagerApi {
   // Long RPC unlock window; main re-arms it from the vault on demand, so the
   // renderer never deals with silent wallet re-locks.
@@ -83,6 +85,7 @@ class ManagerService implements ManagerApi {
   private walletService: WalletService | null = null;
   private currentWallet: WalletData | null = null;
   private walletProcess: WalletProcess | null = null;
+  private lockingPromise: Promise<void> | null = null;
   private chainHostActive = false;
   private chainHostStartPromise: Promise<WalletService> | null = null;
 
@@ -97,10 +100,42 @@ class ManagerService implements ManagerApi {
     return next;
   }
 
+  constructor(private readonly walletBaseDir: string = baseWalletDir) {
+    try {
+      ensureDataDir(path.dirname(this.walletBaseDir));
+      ensureDataDir(this.walletBaseDir);
+    } catch (error) {
+      console.log('Failed to prepare wallet data directory:', error);
+    }
+    removeStaleSetupFiles(this.walletBaseDir);
+  }
+
+  private resolveWalletDir(walletName: string): string {
+    const walletDataDir = resolveWalletDataDir(this.walletBaseDir, walletName);
+    try {
+      if (fs.lstatSync(walletDataDir).isSymbolicLink()) {
+        throw new Error('Wallet data directory must not be a symbolic link');
+      }
+    } catch (error) {
+      if (!(error instanceof Error && (error as NodeJS.ErrnoException).code === 'ENOENT')) {
+        throw error;
+      }
+    }
+    return walletDataDir;
+  }
+
+  private assertUserWalletName(walletName: string): void {
+    if (typeof walletName === 'string' && walletName.trim().toLowerCase() === CHAIN_HOST_NAME) {
+      throw new Error(`"${walletName}" is a reserved wallet name`);
+    }
+    this.resolveWalletDir(walletName);
+  }
+
   private async loadWallet(walletName: string, mode: 'create' | 'open') {
-    const walletDataDir = path.join(baseWalletDir, displayToFs(walletName));
+    const walletDataDir = this.resolveWalletDir(walletName);
+    const normalizedName = fsToDisplay(path.basename(walletDataDir));
     const existingWallets = await this.getExistingWallets();
-    const isValidWalletExist = existingWallets.walletNames.includes(walletName);
+    const isValidWalletExist = existingWallets.walletNames.includes(normalizedName);
     const isInvalidSeedWalletCreated = fs.existsSync(walletDataDir) && !isValidWalletExist;
 
     if (isValidWalletExist && mode === 'create') {
@@ -109,8 +144,9 @@ class ManagerService implements ManagerApi {
       throw new Error('Wallet data directory does not exist, please use a different wallet name');
     }
 
+    assertPathContained(this.walletBaseDir, walletDataDir);
     try {
-      fs.mkdirSync(walletDataDir, {recursive: true});
+      ensureDataDir(walletDataDir);
     } catch (error) {
       if (isInvalidSeedWalletCreated) {
         console.log(
@@ -125,6 +161,7 @@ class ManagerService implements ManagerApi {
 
     const config = {
       ...getBaseConfig(),
+      baseWalletDir: this.walletBaseDir,
       dataDir: walletDataDir,
     };
 
@@ -133,7 +170,7 @@ class ManagerService implements ManagerApi {
   }
 
   async stopWalletProcess(options: {force?: boolean} = {}) {
-    if (this.walletProcess && this.walletProcess.getStatus().isRunning) {
+    if (this.walletProcess) {
       await this.walletProcess.stop(options);
     }
     this.chainHostActive = false;
@@ -163,10 +200,14 @@ class ManagerService implements ManagerApi {
       return running;
     }
 
-    const walletDataDir = path.join(baseWalletDir, CHAIN_HOST_NAME);
+    if (appLock.getStatus() !== 'unlocked') {
+      throw new Error('Unlock the app before using hardware accounts');
+    }
+
+    const walletDataDir = this.resolveWalletDir(CHAIN_HOST_NAME);
     const networkConfig = getCurrentNetworkConfig();
     const walletDbPath = path.join(walletDataDir, networkConfig.dataSubdir, 'wallet.db');
-    const config = {...getBaseConfig(), dataDir: walletDataDir};
+    const config = {...getBaseConfig(), baseWalletDir: this.walletBaseDir, dataDir: walletDataDir};
 
     this.walletService = new WalletService(config);
     this.walletProcess = new WalletProcess(config, this.walletService);
@@ -175,11 +216,7 @@ class ManagerService implements ManagerApi {
     this.currentWallet = null;
 
     if (!fs.existsSync(walletDbPath)) {
-      if (appLock.getStatus() !== 'unlocked') {
-        throw new Error('Unlock the app before using hardware accounts');
-      }
-
-      fs.mkdirSync(path.dirname(walletDbPath), {recursive: true});
+      ensureDataDir(path.dirname(walletDbPath));
       this.seedChainStateFrom(path.dirname(walletDbPath), networkConfig.dataSubdir);
 
       // Reuse an existing vaulted passphrase (a second network's create must
@@ -217,18 +254,18 @@ class ManagerService implements ManagerApi {
       let newestDir: string | null = null;
       let newestMtime = 0;
 
-      for (const entry of fs.readdirSync(baseWalletDir, {withFileTypes: true})) {
-        if (!entry.isDirectory() || entry.name === CHAIN_HOST_NAME) {
+      for (const entry of fs.readdirSync(this.walletBaseDir, {withFileTypes: true})) {
+        if (!entry.isDirectory() || entry.name.toLowerCase() === CHAIN_HOST_NAME) {
           continue;
         }
-        const headersPath = path.join(baseWalletDir, entry.name, dataSubdir, 'block_headers.bin');
+        const headersPath = path.join(this.walletBaseDir, entry.name, dataSubdir, 'block_headers.bin');
         if (!fs.existsSync(headersPath)) {
           continue;
         }
         const mtime = fs.statSync(headersPath).mtimeMs;
         if (mtime > newestMtime) {
           newestMtime = mtime;
-          newestDir = path.join(baseWalletDir, entry.name, dataSubdir);
+          newestDir = path.join(this.walletBaseDir, entry.name, dataSubdir);
         }
       }
 
@@ -262,25 +299,50 @@ class ManagerService implements ManagerApi {
     }
   }
 
-  async lockWallet() {
-    return this.runTransition(async () => {
-      if (this.walletService && !this.chainHostActive) {
-        await this.walletService.lockWallet();
+  lockWallet(): Promise<void> {
+    if (this.lockingPromise) {
+      return this.lockingPromise;
+    }
+
+    const promise = this.runTransition(async () => {
+      let lockError: unknown;
+      try {
+        if (this.walletService && !this.chainHostActive && this.walletProcess?.isRunning() &&
+            !this.walletProcess.isStopping()) {
+          await this.walletService.lockWallet(LOCK_RPC_TIMEOUT_MS);
+        }
+      } catch (error) {
+        lockError = error;
       }
-      await this.stopWalletProcess();
-      this.currentWallet = null;
+
+      try {
+        await this.stopWalletProcess();
+      } catch (error) {
+        throw lockError ?? error;
+      } finally {
+        this.currentWallet = null;
+      }
+      if (lockError !== undefined) {
+        throw lockError;
+      }
+    }).finally(() => {
+      this.lockingPromise = null;
     });
+    this.lockingPromise = promise;
+    return promise;
   }
 
-  // Fast path for the Lock button while the wallet is mid-block-recovery. The
-  // `walletlock` RPC would sit on Wallet.walletLocker -> `<-endRecovery()` for
-  // up to a minute, so we skip it entirely and SIGKILL the child. Safe because
-  // bbolt write txns are atomic at commit; a mid-batch kill just replays that
+  // Fast path for the Lock button while the wallet is mid-block-recovery. The `walletlock` RPC would sit on
+  // Wallet.walletLocker -> `<-endRecovery()` for up to a minute, so we skip it entirely and give the child two seconds
+  // to stop before killing it. Safe because bbolt write txns are atomic at commit; a mid-batch kill just replays that
   // batch on the next open.
   async forceLockWallet() {
     return this.runTransition(async () => {
-      await this.stopWalletProcess({force: true});
-      this.currentWallet = null;
+      try {
+        await this.stopWalletProcess({force: true});
+      } finally {
+        this.currentWallet = null;
+      }
     });
   }
 
@@ -308,9 +370,7 @@ class ManagerService implements ManagerApi {
   }
 
   async selectWallet(walletName: string): Promise<{passphraseAvailable: boolean}> {
-    if (isReservedWalletName(walletName)) {
-      throw new Error(`"${walletName}" is a reserved wallet name`);
-    }
+    this.assertUserWalletName(walletName);
 
     // Validate custom peer before starting wallet (if one is configured).
     // When no custom peer is set the daemon falls back to DNS seeding, so
@@ -406,9 +466,7 @@ class ManagerService implements ManagerApi {
   async create(options: {name: string; password?: string}) {
     const {name} = options;
 
-    if (isReservedWalletName(name)) {
-      throw new Error(`"${name}" is a reserved wallet name`);
-    }
+    this.assertUserWalletName(name);
     if (appLock.getStatus() !== 'unlocked') {
       throw new Error('Unlock the app before creating a wallet');
     }
@@ -452,9 +510,7 @@ class ManagerService implements ManagerApi {
     if (!seed) {
       throw new Error('Seed phrase is required');
     }
-    if (isReservedWalletName(name)) {
-      throw new Error(`"${name}" is a reserved wallet name`);
-    }
+    this.assertUserWalletName(name);
     if (appLock.getStatus() !== 'unlocked') {
       throw new Error('Unlock the app before importing a wallet');
     }
@@ -497,9 +553,7 @@ class ManagerService implements ManagerApi {
     if (!trimmedNewName) {
       throw new Error('Wallet name is required');
     }
-    if (isReservedWalletName(trimmedNewName)) {
-      throw new Error(`"${trimmedNewName}" is a reserved wallet name`);
-    }
+    this.assertUserWalletName(trimmedNewName);
     if (appLock.getStatus() !== 'unlocked') {
       throw new Error('Unlock the app before renaming a wallet');
     }
@@ -523,8 +577,8 @@ class ManagerService implements ManagerApi {
       }
 
       fs.renameSync(
-        path.join(baseWalletDir, displayToFs(oldName)),
-        path.join(baseWalletDir, displayToFs(trimmedNewName))
+        this.resolveWalletDir(oldName),
+        this.resolveWalletDir(trimmedNewName)
       );
 
       // Vault entries may be keyed by display or fs form (historic quirk).
@@ -540,9 +594,7 @@ class ManagerService implements ManagerApi {
   // the vaulted (random) passphrase the wallet.db is unusable anyway, so the
   // recovery phrase is the only way back.
   async deleteWallet(name: string, password: string): Promise<void> {
-    if (isReservedWalletName(name)) {
-      throw new Error(`"${name}" is a reserved wallet name`);
-    }
+    this.assertUserWalletName(name);
     if (appLock.getStatus() !== 'unlocked') {
       throw new Error('Unlock the app before removing a wallet');
     }
@@ -554,7 +606,7 @@ class ManagerService implements ManagerApi {
         this.currentWallet = null;
       }
 
-      fs.rmSync(path.join(baseWalletDir, displayToFs(name)), {recursive: true, force: true});
+      fs.rmSync(this.resolveWalletDir(name), {recursive: true, force: true});
 
       for (const key of new Set([name, displayToFs(name)])) {
         appLock.removeWalletEntries(key);
@@ -571,7 +623,7 @@ class ManagerService implements ManagerApi {
       await this.stopWalletProcess({force: true});
       this.currentWallet = null;
       try {
-        fs.rmSync(baseWalletDir, {recursive: true, force: true});
+        fs.rmSync(this.walletBaseDir, {recursive: true, force: true});
       } catch (error) {
         console.error('Failed to remove wallet data during reset:', error);
       }
@@ -583,22 +635,20 @@ class ManagerService implements ManagerApi {
     let walletNames: string[] = [];
     const networkConfig = getCurrentNetworkConfig();
 
-    if (fs.existsSync(baseWalletDir)) {
-      const entries = await fs.promises.readdir(baseWalletDir, {withFileTypes: true});
+    if (fs.existsSync(this.walletBaseDir)) {
+      const entries = await fs.promises.readdir(this.walletBaseDir, { withFileTypes: true });
       walletNames = entries
-        .filter(entry => entry.isDirectory() && entry.name !== CHAIN_HOST_NAME)
-        .map(entry => fsToDisplay(entry.name))
-        .filter(name => {
-          const walletDbPath = path.join(
-            baseWalletDir,
-            name,
-            networkConfig.dataSubdir,
-            'wallet.db'
-          );
-          return fs.existsSync(walletDbPath);
+        .filter(entry => entry.isDirectory() && entry.name.toLowerCase() !== CHAIN_HOST_NAME && isValidFilename(entry.name))
+        .filter(entry => {
+          try {
+            const walletDir = resolveWalletDataDir(this.walletBaseDir, entry.name);
+            const walletDbPath = path.join(walletDir, networkConfig.dataSubdir, 'wallet.db');
+            return fs.existsSync(walletDbPath);
+          } catch {
+            return false;
+          }
         })
-        // readdir order is filesystem-dependent; sort so defaultWallet is
-        // stable across launches instead of flip-flopping between wallets.
+        .map(entry => fsToDisplay(entry.name))
         .sort((left, right) => left.localeCompare(right));
     }
 
@@ -629,6 +679,7 @@ class ManagerService implements ManagerApi {
 
     // Update network
     setCurrentNetwork(network as Network);
+    saveSelectedNetwork(network as Network);
 
     return {success: true, network};
   }

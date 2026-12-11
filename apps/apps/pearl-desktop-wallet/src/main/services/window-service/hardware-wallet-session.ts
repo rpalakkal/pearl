@@ -79,8 +79,8 @@ function configureHardwareWalletPermissions(
   });
 }
 
-function isHardwareWalletFrame(frame: WebFrameMain, allowedAppOrigins: readonly string[]): boolean {
-  return isHardwareWalletFrameUrl(frame.url, {allowedAppOrigins});
+function isHardwareWalletFrame(frame: WebFrameMain | null, allowedAppOrigins: readonly string[]): boolean {
+  return frame !== null && isHardwareWalletFrameUrl(frame.url, {allowedAppOrigins});
 }
 
 function logHardwareWalletPermissionCheck(

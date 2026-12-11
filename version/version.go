@@ -19,7 +19,7 @@ const semanticAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqr
 // versioning 2.0.0 spec (http://semver.org/).
 const (
 	Major uint = 1
-	Minor uint = 4
+	Minor uint = 6
 	Patch uint = 2
 
 	// PreRelease MUST only contain characters from semanticAlphabet

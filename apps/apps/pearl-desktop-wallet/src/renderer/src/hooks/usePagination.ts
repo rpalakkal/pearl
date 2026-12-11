@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Transaction } from '../../../types/transaction';
 
+// A transaction can list several rows (a payment to several addresses), so match rows already shown by row, not txid.
+const rowKey = (tx: Transaction) => `${tx.type}_${tx.txid}_${tx.address}_${tx.amount}`;
+
 interface UsePaginationOptions {
   pageSize?: number;
   // When false the hook stays idle (used while a hardware account is active
@@ -45,9 +48,9 @@ export function usePagination(options: UsePaginationOptions = {}): UsePagination
         return; // account switched mid-flight
       }
       setActivities(prev => {
-        const existingTxids = new Set(prev.map(tx => tx.txid));
-        const newTxs = txs.filter(tx => !existingTxids.has(tx.txid));
-        return [...prev, ...newTxs];
+        const existingRows = new Set(prev.map(rowKey));
+        const newRows = txs.filter(tx => !existingRows.has(rowKey(tx)));
+        return [...prev, ...newRows];
       });
       offsetRef.current = offset + pageSize;
       if (txs.length < pageSize) {

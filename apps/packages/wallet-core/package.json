@@ -29,12 +29,12 @@
     "test": "pnpm run build && node --experimental-strip-types --test src/**/*.test.ts"
   },
   "dependencies": {
-    "@ledgerhq/hw-app-btc": "^11.0.0",
-    "@ledgerhq/hw-transport-webhid": "^6.35.2",
+    "@ledgerhq/hw-app-btc": "11.0.0",
+    "@ledgerhq/hw-transport-webhid": "6.35.2",
     "@noble/ciphers": "^2.0.1",
     "@noble/curves": "^2.2.0",
     "@noble/hashes": "^2.2.0",
-    "@trezor/connect-web": "^9.7.3",
+    "@trezor/connect-web": "^9.7.4",
     "bech32": "^2.0.0",
     "bitcoinjs-lib": "^6.1.7",
     "buffer": "^6.0.3"

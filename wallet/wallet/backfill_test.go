@@ -21,11 +21,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// scriptedChainClient extends the basic mock with scriptable behavior for
+// backfillChainClient extends the basic mock with scriptable behavior for
 // the backfill engine: a controllable current flag, deterministic
 // hash/header lookups, recorded FilterBlocks requests, and scripted
 // responses.
-type scriptedChainClient struct {
+type backfillChainClient struct {
 	mockChainClient
 
 	mtx sync.Mutex
@@ -53,13 +53,13 @@ func hashForHeight(height int32) chainhash.Hash {
 	return h
 }
 
-func (s *scriptedChainClient) IsCurrent() bool {
+func (s *backfillChainClient) IsCurrent() bool {
 	s.mtx.Lock()
 	defer s.mtx.Unlock()
 	return s.current
 }
 
-func (s *scriptedChainClient) GetBestBlock() (*chainhash.Hash, int32, error) {
+func (s *backfillChainClient) GetBestBlock() (*chainhash.Hash, int32, error) {
 	s.mtx.Lock()
 	defer s.mtx.Unlock()
 	s.events = append(s.events, "GetBestBlock")
@@ -67,16 +67,16 @@ func (s *scriptedChainClient) GetBestBlock() (*chainhash.Hash, int32, error) {
 	return &h, s.bestHeight, nil
 }
 
-func (s *scriptedChainClient) GetBlockHash(height int64) (*chainhash.Hash, error) {
+func (s *backfillChainClient) GetBlockHash(height int64) (*chainhash.Hash, error) {
 	h := hashForHeight(int32(height))
 	return &h, nil
 }
 
-func (s *scriptedChainClient) GetBlockHeader(*chainhash.Hash) (*wire.BlockHeader, error) {
+func (s *backfillChainClient) GetBlockHeader(*chainhash.Hash) (*wire.BlockHeader, error) {
 	return &wire.BlockHeader{Timestamp: time.Unix(1234, 0)}, nil
 }
 
-func (s *scriptedChainClient) NotifyReceived(addrs []btcutil.Address) error {
+func (s *backfillChainClient) NotifyReceived(addrs []btcutil.Address) error {
 	s.mtx.Lock()
 	defer s.mtx.Unlock()
 	s.events = append(s.events, "NotifyReceived")
@@ -87,7 +87,7 @@ func (s *scriptedChainClient) NotifyReceived(addrs []btcutil.Address) error {
 	return nil
 }
 
-func (s *scriptedChainClient) FilterBlocks(req *chain.FilterBlocksRequest) (
+func (s *backfillChainClient) FilterBlocks(req *chain.FilterBlocksRequest) (
 	*chain.FilterBlocksResponse, error) {
 
 	s.mtx.Lock()
@@ -153,7 +153,7 @@ func TestBackfillCompletesAndReportsProgress(t *testing.T) {
 	w, cleanup := testWallet(t)
 	defer cleanup()
 
-	chainClient := &scriptedChainClient{current: true, bestHeight: 4999}
+	chainClient := &backfillChainClient{current: true, bestHeight: 4999}
 	w.chainClient = chainClient
 
 	addr := testAddress(t, w)
@@ -183,7 +183,7 @@ func TestBackfillNotifiesBeforeResolvingTarget(t *testing.T) {
 	w, cleanup := testWallet(t)
 	defer cleanup()
 
-	chainClient := &scriptedChainClient{current: true, bestHeight: 10}
+	chainClient := &backfillChainClient{current: true, bestHeight: 10}
 	w.chainClient = chainClient
 
 	addr := testAddress(t, w)
@@ -211,7 +211,7 @@ func TestBackfillWaitsUntilChainIsCurrent(t *testing.T) {
 	w, cleanup := testWallet(t)
 	defer cleanup()
 
-	chainClient := &scriptedChainClient{current: false, bestHeight: 10}
+	chainClient := &backfillChainClient{current: false, bestHeight: 10}
 	w.chainClient = chainClient
 
 	addr := testAddress(t, w)
@@ -240,7 +240,7 @@ func TestBackfillAccumulatesFoundOutpointsAcrossBatches(t *testing.T) {
 
 	// Script: first batch reports a found outpoint (no txns to keep the
 	// wallet db out of it); subsequent calls report no match.
-	chainClient := &scriptedChainClient{
+	chainClient := &backfillChainClient{
 		current:    true,
 		bestHeight: 3999, // two batches
 	}
@@ -273,7 +273,7 @@ func TestBackfillRetriesThenFails(t *testing.T) {
 	defer cleanup()
 
 	boom := errors.New("peers starving")
-	chainClient := &scriptedChainClient{
+	chainClient := &backfillChainClient{
 		current:    true,
 		bestHeight: 10,
 		filterErrs: []error{boom, boom, boom, boom, boom},
@@ -302,7 +302,7 @@ func TestBackfillDuplicateStartReturnsExistingJob(t *testing.T) {
 	w, cleanup := testWallet(t)
 	defer cleanup()
 
-	chainClient := &scriptedChainClient{current: false, bestHeight: 10}
+	chainClient := &backfillChainClient{current: false, bestHeight: 10}
 	w.chainClient = chainClient
 
 	addr := testAddress(t, w)
@@ -324,7 +324,7 @@ func TestBackfillClampsStartHeight(t *testing.T) {
 	w, cleanup := testWallet(t)
 	defer cleanup()
 
-	chainClient := &scriptedChainClient{current: true, bestHeight: 10}
+	chainClient := &backfillChainClient{current: true, bestHeight: 10}
 	w.chainClient = chainClient
 
 	addr := testAddress(t, w)
@@ -348,7 +348,7 @@ func TestBackfillRecordsRelevantTransactions(t *testing.T) {
 	tx.AddTxIn(&wire.TxIn{PreviousOutPoint: wire.OutPoint{Index: 0}})
 	tx.AddTxOut(&wire.TxOut{Value: 100_000, PkScript: pkScript})
 
-	chainClient := &scriptedChainClient{current: true, bestHeight: 99}
+	chainClient := &backfillChainClient{current: true, bestHeight: 99}
 	chainClient.filterScript = []*chain.FilterBlocksResponse{
 		{
 			BatchIndex:   50,
@@ -413,7 +413,7 @@ func TestAddressHistoryClassifiesFromAddressPerspective(t *testing.T) {
 	})
 	spendTx.AddTxOut(&wire.TxOut{Value: 60_000, PkScript: foreign})
 
-	chainClient := &scriptedChainClient{current: true, bestHeight: 99}
+	chainClient := &backfillChainClient{current: true, bestHeight: 99}
 	chainClient.filterScript = []*chain.FilterBlocksResponse{
 		{
 			BatchIndex:   50,
@@ -461,7 +461,7 @@ func TestBackfillWatermarkPersistsAndGatesReimports(t *testing.T) {
 	w, cleanup := testWallet(t)
 	defer cleanup()
 
-	chainClient := &scriptedChainClient{current: true, bestHeight: 10}
+	chainClient := &backfillChainClient{current: true, bestHeight: 10}
 	w.chainClient = chainClient
 
 	addr := testAddress(t, w)
@@ -503,7 +503,7 @@ func TestBackfillWatermarkPersistsAndGatesReimports(t *testing.T) {
 
 func deriveSecondAddress(t *testing.T, w *Wallet) btcutil.Address {
 	t.Helper()
-	addr, err := w.NewAddress(0, waddrmgr.KeyScopeBIP0086, false)
+	addr, err := w.NewAddress(0, waddrmgr.KeyScopeBIP0086)
 	require.NoError(t, err)
 	return addr
 }

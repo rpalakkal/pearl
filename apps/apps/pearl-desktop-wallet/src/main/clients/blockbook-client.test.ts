@@ -27,8 +27,8 @@ test('normalizes explicit Blockbook networks and routes to the matching backend'
   assert.equal(normalizeBlockbookNetwork('testnet'), 'testnet');
   assert.throws(() => normalizeBlockbookNetwork('regtest'), /Invalid Blockbook network request/);
 
-  assert.equal(getBlockbookBaseUrl('mainnet'), 'https://blockbook.pearlresearch.ai');
-  assert.equal(getBlockbookBaseUrl('testnet'), 'https://blockbook.testnet.pearlresearch.ai');
+  assert.equal(getBlockbookBaseUrl('mainnet'), 'https://blockbook.pearlnetwork.net');
+  assert.equal(getBlockbookBaseUrl('testnet'), 'https://blockbook.testnet2.pearlnetwork.net');
 });
 
 

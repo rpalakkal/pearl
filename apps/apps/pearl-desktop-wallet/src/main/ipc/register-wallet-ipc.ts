@@ -10,6 +10,8 @@ import type {
   HardwareWalletBroadcastRequest,
   HardwareWalletTransactionsRequest,
 } from '../../types/app-bridge.ts';
+import {RpcError} from '../services/rpc-client';
+import type {WalletSendResult} from '../../types/app-bridge';
 
 function registerWalletIpc(ms: ManagerService) {
   ipcMain.handle('wallet-unlock', (_event, passphrase: string, timeout: number = 60) =>
@@ -22,35 +24,52 @@ function registerWalletIpc(ms: ManagerService) {
   );
   ipcMain.handle(
     'wallet-send-from-default-account',
-    async (_event, toAddress: string, amount: number, feeRate: number) => {
-      // Re-arms the wallet passphrase from the vault if the RPC unlock
-      // window expired since the wallet was selected.
-      const txid = await ms.withWalletAutoUnlock(() =>
-        ms.ensureWalletService().sendFromDefaultAccount(toAddress, amount, feeRate)
-      );
-
-      // Record for the large-send gate; the transaction already broadcast, so
-      // a bookkeeping failure must never fail the send.
+    async (_event, toAddress: string, amount: number, feeRate: number): Promise<WalletSendResult> => {
       try {
-        recordSend({
-          recipientAddress: toAddress,
-          txid,
-          amountSats: pearlAmountToSatsString(amount),
-          network: getCurrentNetwork(),
-          source: 'software',
-        });
-      } catch (error) {
-        console.error('Failed to record send history:', error);
-      }
+        // Re-arms the wallet passphrase from the vault if the RPC unlock
+        // window expired since the wallet was selected.
+        const txid = await ms.withWalletAutoUnlock(() =>
+          ms.ensureWalletService().sendFromDefaultAccount(toAddress, amount, feeRate)
+        );
 
-      return txid;
+        // Record for the large-send gate; the transaction already broadcast, so
+        // a bookkeeping failure must never fail the send.
+        try {
+          recordSend({
+            recipientAddress: toAddress,
+            txid,
+            amountSats: pearlAmountToSatsString(amount),
+            network: getCurrentNetwork(),
+            source: 'software',
+          });
+        } catch (error) {
+          console.error('Failed to record send history:', error);
+        }
+        return {ok: true, txid};
+      } catch (error) {
+        // Electron serializes thrown errors as message text, so send the RPC code as plain data.
+        return {
+          ok: false,
+          error: {
+            code: error instanceof RpcError ? error.code : undefined,
+            message: error instanceof Error ? error.message : 'Failed to send transaction',
+          },
+        };
+      }
     }
   );
-  ipcMain.handle('wallet-list-all-transactions', _event =>
-    ms.ensureWalletService().listAllTransactions()
+  ipcMain.handle('wallet-remove-transaction', (_event, txid: string) =>
+    ms.ensureWalletService().removeTransaction(txid)
   );
+  ipcMain.handle('wallet-rebroadcast-transaction', (_event, txid: string) =>
+    ms.ensureWalletService().rebroadcastTransaction(txid)
+  );
+  ipcMain.handle('wallet-list-all-transactions', _event => ms.ensureWalletService().listAllTransactions());
   ipcMain.handle('wallet-list-transactions', (_event, count: number = 10, from: number = 0) =>
     ms.ensureWalletService().listTransactions(count, from)
+  );
+  ipcMain.handle('wallet-list-recent-transactions', (_event, count: number) =>
+    ms.ensureWalletService().listRecentTransactions(count)
   );
   ipcMain.handle('wallet-get-balance', (_event, account: string, minconf: number = 1) =>
     ms.ensureWalletService().getBalance(account, minconf)

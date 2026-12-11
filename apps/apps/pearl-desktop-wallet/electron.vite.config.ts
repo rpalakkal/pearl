@@ -2,6 +2,19 @@ import {resolve} from 'path';
 import {defineConfig, externalizeDepsPlugin} from 'electron-vite';
 import react from '@vitejs/plugin-react';
 
+// Permit Vite's Fast Refresh preamble and WebSocket during development.
+function devCspPlugin() {
+  return {
+    name: 'pearl-dev-csp',
+    apply: 'serve' as const,
+    transformIndexHtml(html: string) {
+      return html
+        .replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
+        .replace("connect-src 'self'", "connect-src 'self' ws:");
+    },
+  };
+}
+
 export default defineConfig({
   main: {
     // @pearl/wallet-core ships TypeScript sources, so it must be bundled into
@@ -18,6 +31,11 @@ export default defineConfig({
     build: {
       rollupOptions: {
         input: resolve(__dirname, 'src/preload/index.ts'),
+        // Electron requires CommonJS for sandboxed preload scripts even when package.json is type: module.
+        output: {
+          format: 'cjs',
+          entryFileNames: '[name].cjs',
+        },
       },
     },
   },
@@ -36,7 +54,7 @@ export default defineConfig({
         util: resolve(__dirname, 'node_modules/util'),
       },
     },
-    plugins: [react()],
+    plugins: [react(), devCspPlugin()],
     css: {
       postcss: './postcss.config.mjs',
     },

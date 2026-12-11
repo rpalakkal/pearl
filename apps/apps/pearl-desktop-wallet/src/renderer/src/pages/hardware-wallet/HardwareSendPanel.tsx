@@ -91,8 +91,10 @@ export function HardwareSendPanel({
               <button
                 type="button"
                 onClick={() =>
-                  window.appBridge.window.openExternal(
-                    explorerTxUrl(model.sendSuccess ?? '', model.activeSendNetwork)
+                  window.open(
+                    explorerTxUrl(model.sendSuccess ?? '', model.activeSendNetwork),
+                    '_blank',
+                    'noopener'
                   )
                 }
                 className="flex-shrink-0 rounded-md p-1 transition-colors hover:bg-green-100"

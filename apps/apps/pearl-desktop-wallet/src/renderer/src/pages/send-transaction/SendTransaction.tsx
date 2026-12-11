@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
-import { useForm } from '@tanstack/react-form';
-import { useNavigate } from 'react-router-dom';
-import { useWalletStore } from '../../store/walletStore';
+import {getSendFailure} from '../../lib/send-result';
+import {useState, useEffect} from 'react';
+import {useForm} from '@tanstack/react-form';
+import {useNavigate} from 'react-router-dom';
+import {useWalletStore} from '../../store/walletStore';
 import SendHeader from './SendHeader';
 import WalletInfo from './WalletInfo';
 import AmountInput from './AmountInput';
@@ -37,6 +38,8 @@ export default function SendTransaction() {
   const [restoredDraft] = useState(() => takeSendDraft());
   const [showDraftNote, setShowDraftNote] = useState(restoredDraft !== null);
   const [error, setError] = useState<string | null>(null);
+  const [canRetrySend, setCanRetrySend] = useState(false);
+  const errorBlocksSend = error !== null && !canRetrySend;
   const [success, setSuccess] = useState<string | null>(null);
   const [txid, setTxid] = useState<string | null>(null);
   const [lastSentAddress, setLastSentAddress] = useState<string | null>(null);
@@ -96,6 +99,7 @@ export default function SendTransaction() {
     // happens in performSend after explicit confirmation.
     onSubmit: async ({ value }: { value: { amount: string; address: string } }) => {
       setError(null);
+      setCanRetrySend(false);
       setSuccess(null);
       const estimate = estimateFor(value.amount);
       setConfirmState({
@@ -113,16 +117,26 @@ export default function SendTransaction() {
     setError(null);
     setSuccess(null);
     try {
-      const txId = await window.appBridge.wallet.sendFromDefaultAccount(
+      const result = await window.appBridge.wallet.sendFromDefaultAccount(
         confirm.address,
         parseFloat(confirm.amount),
         confirm.feeRate,
       );
-      setTxid(txId);
+      if (!result.ok) {
+        const failure = getSendFailure(result.error);
+        if (failure.canRetry) {
+          setError(failure.message);
+          setCanRetrySend(true);
+          setConfirmState(null);
+          return;
+        }
+        throw new Error(failure.message);
+      }
+      setTxid(result.txid);
       setLastSentAddress(confirm.address);
       syncWalletData();
       void refreshUtxos();
-      setSuccess('Transaction sent successfully!');
+      setSuccess('Payment created and pending.');
       setConfirmState(null);
       form.reset();
     } catch (err) {
@@ -179,7 +193,6 @@ export default function SendTransaction() {
         window.appBridge.wallet.estimateFee(10),
         window.appBridge.wallet.estimateFee(25),
       ]);
-
 
       const fastFeeEstimate = isNaN(Number(fastFee)) ? 0 : Number(fastFee);
       const mediumFeeEstimate = isNaN(Number(mediumFee)) ? 0 : Number(mediumFee);
@@ -239,7 +252,7 @@ export default function SendTransaction() {
     if (!val?.trim()) {
       return 'Please enter a recipient address';
     }
-    const { isValid } = await validateAddress(val);
+    const {isValid} = await validateAddress(val);
     if (!isValid) {
       return 'Invalid Pearl address format';
     }
@@ -265,9 +278,9 @@ export default function SendTransaction() {
               <form.Field
                 name="amount"
                 validators={{
-                  onSubmit: ({ value }) => {
+                  onSubmit: ({value}) => {
                     setSuccess(null);
-                    return validateAmount(value)
+                    return validateAmount(value);
                   },
                 }}
               >
@@ -367,9 +380,9 @@ export default function SendTransaction() {
                   isValid: s.isValid,
                 })}
               >
-                {({ amount, address, isSubmitting, isValid }) => (
+                {({amount, address, isSubmitting, isValid}) => (
                   <>
-                    {amount && address && !error && (
+                    {amount && address && !errorBlocksSend && (
                       <TransactionPreview
                         amount={amount}
                         address={address}
@@ -388,7 +401,7 @@ export default function SendTransaction() {
                     <SendButton
                       onClick={() => form.handleSubmit()}
                       isLoading={isSubmitting || isSendingTx}
-                      disabled={isSubmitting || isSendingTx || !amount || !address || !!error || !isValid}
+                      disabled={isSubmitting || isSendingTx || !amount || !address || errorBlocksSend || !isValid}
                     />
                   </>
                 )}

@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import {ArrowDownLeft, ArrowUpRight, ExternalLink, UserRoundPlus} from 'lucide-react';
 import {CopyButton} from '@/components/ui/copy-button';
 import {KnownAddressBadge} from '../contact-book/AddressBookControl';
@@ -45,12 +46,14 @@ export function ActivityRow({
   addressRole,
   resolved,
   onAddContact,
+  actions,
 }: {
   tx: Transaction;
   network: AppNetwork;
   addressRole: ActivityAddressRole;
   resolved: KnownAddress | null;
   onAddContact: (address: string) => void;
+  actions?: ReactNode;
 }) {
   const isPending = tx.confirmations === 0;
   const addressLabel =
@@ -117,7 +120,7 @@ export function ActivityRow({
               />
               <button
                 onClick={() =>
-                  window.appBridge.window.openExternal(explorerTxUrl(tx.txid, network))
+                  window.open(explorerTxUrl(tx.txid, network), '_blank', 'noopener')
                 }
                 className="rounded p-1 transition-colors hover:bg-gray-100"
                 title="View on prlscan.com"
@@ -142,6 +145,9 @@ export function ActivityRow({
           {tx.fee > 0 && <div className="text-xs text-gray-500">Fee: {tx.fee.toFixed(8)} PRL</div>}
         </div>
       </div>
+      {actions && (
+        <div className="mt-3 flex justify-end gap-2 border-t border-gray-100 pt-3">{actions}</div>
+      )}
     </div>
   );
 }

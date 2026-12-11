@@ -75,7 +75,7 @@ export default function ImportAccount() {
 
     try {
       await window.appBridge.manager.import({
-        name: walletName,
+        name: walletName.trim(),
         seed: parsed.normalized || seed.trim(),
       });
 
